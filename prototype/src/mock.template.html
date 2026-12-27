@@ -1,0 +1,1101 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>鲜途 · 产地即目的地｜空间智能 + 智慧文旅</title>
+<meta name="description" content="以当季特产为入口的县域本地游：采摘、文化、山水、温泉、赶集一键成线，产地拍照入驻，产销智能撮合。基于高德千舆空间智能 API。">
+<meta property="og:title" content="鲜途 · 产地即目的地">
+<meta property="og:description" content="空间智能 + 智慧文旅：当季特产串起县域本地游">
+<meta name="theme-color" content="#0f2a24">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0' stop-color='%23f47230'/%3E%3Cstop offset='.55' stop-color='%23c8902e'/%3E%3Cstop offset='1' stop-color='%231f6f5c'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='64' height='64' rx='16' fill='url(%23g)'/%3E%3Ctext x='32' y='44' font-size='34' text-anchor='middle' fill='white' font-family='serif' font-weight='700'%3E鲜%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+:root{
+  --ink:#0f2a24; --ink-2:#1d3b34; --jade:#1f6f5c; --jade-soft:#e4efe9; --gold:#c8902e; --gold-soft:#f6ecd8;
+  --paper:#faf7f0; --surface:#ffffff; --line:#e7e2d6; --text:#1b1f1d; --text-2:#5f6662; --text-3:#8d938f;
+  --glass:rgba(255,255,255,.86); --shadow:0 10px 40px rgba(15,42,36,.16),0 2px 6px rgba(15,42,36,.08);
+  /* 品类色：固定顺序的分类色板 */
+  --c-pick:#008a17; --c-culture:#ec4647; --c-scenic:#257de0; --c-spa:#6a4ce2;
+  --c-food:#f47230; --c-memory:#5b6470; --c-stay:#00a888; --c-shop:#d99400;
+  --day1:#0f6b57; --day2:#c8902e; --day3:#3b5bdb;
+  --r:16px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{font:14px/1.6 -apple-system,"PingFang SC","Microsoft YaHei","Noto Sans SC",sans-serif;color:var(--text);background:var(--paper);overflow:hidden}
+.serif{font-family:"Noto Serif SC","Source Han Serif SC","Songti SC","STSong","SimSun",serif}
+#map{position:fixed;inset:0;z-index:0;background:#e9efe9}
+.leaflet-tile-pane{filter:saturate(.78) contrast(1.02)}
+.sat .leaflet-tile-pane{filter:none}
+
+/* 顶栏 */
+.topbar{position:fixed;top:16px;left:16px;right:16px;height:56px;display:flex;align-items:center;gap:16px;padding:0 10px 0 16px;
+  background:var(--ink);color:#f3efe4;border-radius:18px;z-index:10;box-shadow:var(--shadow)}
+.brand{display:flex;align-items:center;gap:10px}
+.brand .seal{width:34px;height:34px;border-radius:10px;background:linear-gradient(140deg,#f47230,#c8902e 55%,#1f6f5c);display:grid;place-items:center;font-weight:800;color:#fff;font-size:17px}
+.brand b{font-size:19px;letter-spacing:2px}
+.brand span{font-size:12px;color:#b9c7c0;letter-spacing:1px}
+.tabs{display:flex;gap:4px;background:rgba(255,255,255,.08);padding:4px;border-radius:12px;margin-left:10px}
+.tabs button{border:0;background:none;color:#b9c7c0;font:inherit;padding:6px 14px;border-radius:9px;cursor:pointer}
+.tabs button[aria-selected=true]{background:#f3efe4;color:var(--ink);font-weight:600}
+.subtabs{display:none;gap:2px;margin-left:4px;padding-left:14px;border-left:1px solid rgba(255,255,255,.15)}
+.biz .subtabs{display:flex}
+.subtabs button{border:0;background:none;color:#9fb2a9;font:inherit;font-size:13px;padding:6px 12px;border-radius:9px;cursor:pointer;position:relative}
+.subtabs button[aria-selected=true]{color:#fff;font-weight:600}
+.subtabs button[aria-selected=true]::after{content:"";position:absolute;left:12px;right:12px;bottom:0;height:2px;border-radius:2px;background:var(--gold)}
+.biz #modeSw,.biz .layer-sw{display:none}
+.topbar .note{margin-left:auto;font-size:12px;color:#9fb2a9}
+.layer-sw{display:flex;gap:2px;background:rgba(255,255,255,.08);border-radius:10px;padding:3px}
+.layer-sw button{border:0;background:none;color:#b9c7c0;font:inherit;font-size:12px;padding:4px 10px;border-radius:8px;cursor:pointer}
+.layer-sw button[aria-pressed=true]{background:rgba(255,255,255,.18);color:#fff}
+
+/* 面板通用 */
+.panel{position:fixed;top:88px;bottom:16px;width:392px;background:var(--glass);backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.7);border-radius:20px;box-shadow:var(--shadow);z-index:5;display:flex;flex-direction:column;overflow:hidden}
+#planner{left:16px}
+#itin{right:16px;transform:translateX(120%);transition:transform .45s cubic-bezier(.2,.8,.2,1)}
+#itin.open{transform:none}
+.scroll{overflow:auto;flex:1;padding:18px}
+.scroll::-webkit-scrollbar{width:6px}.scroll::-webkit-scrollbar-thumb{background:#d9d3c4;border-radius:3px}
+
+/* 规划面板 */
+.hero{position:relative;padding:20px 20px 18px;color:#f6f2e8;background:
+  radial-gradient(120% 90% at 100% 0%,rgba(200,144,46,.45),transparent 60%),
+  linear-gradient(160deg,#173d34 0%,#0f2a24 70%)}
+.hero svg.mount{position:absolute;right:0;bottom:0;width:100%;height:70px;opacity:.35}
+.hero .kicker{font-size:12px;letter-spacing:3px;color:#d9c49a}
+.hero h1{margin:4px 0 2px;font-size:28px;letter-spacing:4px;font-weight:700}
+.hero p{margin:0;color:#c3d0c9;font-size:13px}
+.regions{position:relative;display:flex;gap:6px;margin-top:12px}
+.regions button{border:1px solid rgba(255,255,255,.18);background:rgba(255,255,255,.06);color:#d8e2dc;border-radius:10px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer;display:flex;align-items:center;gap:6px}
+.regions button small{font-size:10px;padding:0 5px;border-radius:5px;background:rgba(255,255,255,.14);color:#c3d0c9}
+.regions button[aria-pressed=true]{background:#f3efe4;color:var(--ink);border-color:#f3efe4;font-weight:600}
+.regions button[aria-pressed=true] small{background:var(--gold-soft);color:#8a5a00}
+.chip.na{opacity:.45}
+.badge.warn{background:#fff1d6;color:#8a5a00;border:1px dashed #e0b25c}
+.season{position:relative;margin-top:14px;display:flex;gap:10px;align-items:center;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:9px 12px}
+.season .ic{font-size:22px}
+.season b{display:block;font-size:13px;color:#fff}
+.season small{color:#c3d0c9;font-size:12px}
+.step{margin-bottom:18px}
+.step h3{display:flex;align-items:center;gap:8px;margin:0 0 9px;font-size:13px;color:var(--text-2);font-weight:600;letter-spacing:.5px}
+.step h3 i{font-style:normal;width:20px;height:20px;border-radius:50%;background:var(--ink);color:#f3efe4;font-size:11px;display:grid;place-items:center}
+.locate{display:flex;align-items:center;gap:10px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:10px 12px;font-size:13px}
+.locate b{color:var(--ink)}
+.locate small{display:block;color:var(--text-3);font-size:12px}
+.seg{display:flex;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px}
+.seg button{flex:1;border:0;background:none;padding:7px 0;border-radius:9px;font:inherit;cursor:pointer;color:var(--text)}
+.seg button[aria-pressed=true]{background:var(--ink);color:#fff;font-weight:600}
+.chips{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.chip{display:flex;align-items:center;gap:9px;border:1px solid var(--line);background:var(--surface);border-radius:12px;padding:9px 10px;cursor:pointer;text-align:left;font:inherit;color:var(--text);transition:all .15s}
+.chip .dot{width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:16px;flex:none;background:var(--paper)}
+.chip b{display:block;font-size:13px}
+.chip small{display:block;font-size:11px;color:var(--text-3);line-height:1.3}
+.dt{transition:opacity .2s}
+.chip[aria-pressed=true]{border-color:var(--cc);box-shadow:inset 0 0 0 1px var(--cc);background:color-mix(in srgb,var(--cc) 7%,#fff)}
+.chip[aria-pressed=true] .dot{background:var(--cc);color:#fff}
+.chip .ck{margin-left:auto;width:16px;height:16px;border-radius:5px;border:1.5px solid var(--line);flex:none;display:grid;place-items:center;font-size:11px;color:#fff}
+.chip[aria-pressed=true] .ck{background:var(--cc);border-color:var(--cc)}
+
+/* 行程面板 */
+.itin-head{padding:20px 20px 14px;background:linear-gradient(160deg,#fffaf0,#f4ead5);border-bottom:1px solid var(--line);position:relative}
+.itin-head .kicker{font-size:11px;letter-spacing:3px;color:var(--gold)}
+.itin-head h2{margin:4px 0 10px;font-size:21px;line-height:1.35;letter-spacing:1px;color:var(--ink)}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.stats div{background:rgba(255,255,255,.75);border-radius:10px;padding:6px 4px;text-align:center}
+.stats b{display:block;font-size:17px;color:var(--ink);font-variant-numeric:tabular-nums}
+.stats span{font-size:11px;color:var(--text-2)}
+.tags-row{display:flex;flex-wrap:wrap;gap:5px;margin-top:10px}
+.pill{font-size:11px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.8);border:1px solid var(--line);color:var(--text-2)}
+.day{margin-bottom:8px}
+.day-h{display:flex;align-items:baseline;gap:8px;margin:6px 0 12px}
+.day-h .no{font-size:12px;color:#fff;background:var(--dc);border-radius:7px;padding:1px 8px;font-weight:700}
+.day-h b{font-size:15px;color:var(--ink)}
+.day-h small{margin-left:auto;color:var(--text-3);font-size:12px}
+.tl{list-style:none;margin:0;padding:0;position:relative}
+.tl::before{content:"";position:absolute;left:15px;top:8px;bottom:8px;width:2px;background:linear-gradient(var(--dc),color-mix(in srgb,var(--dc) 30%,transparent))}
+.stop{position:relative;display:grid;grid-template-columns:32px 1fr;gap:10px;margin-bottom:6px}
+.stop .pin{width:32px;height:32px;border-radius:50%;background:var(--cc);color:#fff;display:grid;place-items:center;font-size:15px;box-shadow:0 0 0 3px #fff,0 2px 6px rgba(0,0,0,.2);z-index:1}
+.stop .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:10px 12px;cursor:pointer;transition:all .15s}
+.stop .card:hover,.stop.hl .card{border-color:var(--cc);box-shadow:0 4px 14px rgba(0,0,0,.08);transform:translateY(-1px)}
+.stop .time{font-size:12px;color:var(--text-3);font-variant-numeric:tabular-nums;display:flex;gap:6px;align-items:center}
+.stop .time .cat{color:var(--cc);font-weight:600}
+.stop h4{margin:2px 0 2px;font-size:15px;color:var(--text)}
+.stop p{margin:0;font-size:12.5px;color:var(--text-2);overflow:hidden;max-height:60px;transition:max-height .2s ease,opacity .2s ease}
+.compact .stop p,.compact .stop .dt{max-height:0;opacity:0}
+.compact .stop .card:hover p{max-height:60px;opacity:1}
+.compact .stop .card:hover .dt{opacity:1;max-height:none}
+.compact .stop .card{padding:8px 12px}
+.compact .stop .badges{margin-top:4px}
+.compact .chip small.cd{display:none}
+.compact .chip{padding:8px 10px}
+.badges{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.badge{font-size:11px;padding:1px 7px;border-radius:6px;background:var(--paper);color:var(--text-2)}
+.badge.ok{background:#e2f3e5;color:#11632a}.badge.gold{background:var(--gold-soft);color:#8a5a00}.badge.red{background:#fde8e8;color:#a32424}
+.drive{display:grid;grid-template-columns:32px 1fr;gap:10px;margin:2px 0 8px;font-size:12px;color:var(--text-3)}
+.drive span:last-child{display:flex;align-items:center;gap:6px}
+.drive span:last-child::before{content:"";flex:none;width:14px;border-top:2px dotted var(--text-3)}
+.dates{display:flex;gap:6px;align-items:stretch}
+.dates button{flex:1;border:1px solid var(--line);background:var(--surface);border-radius:10px;padding:5px 0;font:inherit;font-size:12px;cursor:pointer;color:var(--text);line-height:1.3}
+.dates button b{display:block;font-size:13px}
+.dates button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+.dates .other{position:relative}
+.dates .other input{position:absolute;inset:0;opacity:0;width:100%;height:100%;cursor:pointer;border:0;padding:0}
+.mcal{margin-top:8px;background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:8px 8px 6px;font-size:11px}
+.mcal .cap{display:flex;justify-content:space-between;color:var(--text-3);margin:0 2px 4px}
+.mcal table{border-collapse:separate;border-spacing:2px 2px;width:100%;table-layout:fixed}
+.mcal th,.mcal td{padding:0;text-align:center;border:0}
+.mcal th{font-weight:400;color:var(--text-3);font-size:10px;line-height:1.15;cursor:pointer;border-radius:5px;padding:2px 0}
+.mcal th.we{color:var(--c-culture)}
+.mcal th.sel,.mcal td.sel{background:var(--gold-soft)}
+.mcal th:first-child,.mcal td:first-child{width:62px;text-align:left;color:var(--text-2);font-size:11px;white-space:nowrap;cursor:default}
+.mcal td{height:15px;border-radius:4px}
+.mcal td i{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c-shop)}
+.mcal td i.no{background:transparent;border:1px solid #e0dbcf;width:7px;height:7px}
+.mcal summary{display:flex;align-items:center;gap:8px;cursor:pointer;list-style:none;font-size:12px;color:var(--text);padding:2px 2px}
+.mcal summary::-webkit-details-marker{display:none}
+.mcal summary::after{content:"展开 ▾";margin-left:auto;color:var(--text-3);font-size:11px}
+.mcal details[open] summary::after{content:"收起 ▴"}
+.mcal summary>span{white-space:nowrap;flex:none}
+.mcal summary small{color:#8a5a00;background:var(--gold-soft);border-radius:6px;padding:1px 7px;font-size:11px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mcal summary::after{flex:none}
+.mcal details[open] summary{margin-bottom:6px}
+.maint{display:flex;align-items:center;gap:6px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);color:var(--text-3);font-size:11px}
+.fix{margin-left:auto;border:1px solid var(--line);background:#fff;color:var(--jade);font:inherit;font-size:11px;padding:1px 8px;border-radius:6px;cursor:pointer;text-decoration:none}
+.pop .fix{margin-left:6px;font-size:11px}
+.fixbox{background:#fff;border-radius:18px;padding:20px 22px;width:360px;box-shadow:0 30px 80px rgba(0,0,0,.35)}
+.fixbox h3{margin:0 0 2px;color:var(--ink)}
+.fixbox p{margin:0 0 12px;color:var(--text-2);font-size:12.5px}
+.fixbox label{display:flex;flex-direction:column;gap:4px;font-size:12px;color:var(--text-2);margin-bottom:10px}
+.fixbox select,.fixbox input:not([type=radio]){font:inherit;font-size:13px;padding:7px 9px;border:1px solid var(--line);border-radius:9px;color:var(--text)}
+.fx-cur{font-size:12px;color:#8a5a00;background:var(--gold-soft);border-radius:8px;padding:5px 9px;margin:-4px 0 10px}
+.fx-opts{display:grid;grid-template-columns:1fr 1fr;gap:4px 10px;margin-bottom:10px}
+.fx-opts label{flex-direction:row;align-items:center;margin:0;color:var(--text)}
+.fixbox .actions{display:flex;gap:8px;margin-top:4px}
+.fixbox .actions button{flex:1;padding:10px;border-radius:11px;font:inherit;font-weight:600;cursor:pointer}
+.mkt{margin:0 0 12px;padding:8px 10px;border-radius:10px;background:var(--paper);font-size:12px;color:var(--text-2);line-height:1.7}
+.mkt b{color:var(--text)}
+.stop .card{position:relative}
+.tools{position:absolute;top:6px;right:6px;display:flex;gap:4px;opacity:0;transition:opacity .15s}
+.stop .card:hover .tools{opacity:1}
+.tb{border:1px solid var(--line);background:#fff;border-radius:7px;font:inherit;font-size:11px;padding:1px 7px;cursor:pointer;color:var(--text-2)}
+.tb.del:hover{color:#c0392b;border-color:#f0b4ac}
+.stop .card[draggable=true]{cursor:grab}
+.stop.dragging{opacity:.4}
+.stop.drop-before .card{box-shadow:0 -3px 0 0 var(--gold)}
+.stop.drop-after .card{box-shadow:0 3px 0 0 var(--gold)}
+.drop-empty{margin:4px 0 8px 42px;padding:12px;border:1.5px dashed var(--line);border-radius:12px;color:var(--text-3);font-size:12px;text-align:center}
+.add-row{display:flex;gap:6px;margin:2px 0 6px 42px}
+.add-row button{border:1px dashed #c9c2b1;background:transparent;border-radius:10px;padding:5px 10px;font:inherit;font-size:12px;color:var(--jade);cursor:pointer}
+.add-row button:hover{background:var(--jade-soft);border-style:solid}
+.picker{margin:0 0 8px 42px;list-style:none}
+.picker:empty{display:none}
+.picker{background:#fff;border:1px solid var(--line);border-radius:12px;padding:6px;box-shadow:0 6px 18px rgba(0,0,0,.08)}
+.pk-h{font-size:11px;color:var(--text-3);padding:2px 6px 4px}
+.picker button{display:flex;align-items:center;gap:8px;width:100%;border:0;background:none;padding:6px;border-radius:8px;font:inherit;text-align:left;cursor:pointer}
+.picker button:hover{background:var(--paper)}
+.pk-ic{width:26px;height:26px;border-radius:8px;display:grid;place-items:center;color:#fff;font-size:13px;flex:none}
+.pk-n{flex:1;font-size:13px;color:var(--text);min-width:0}
+.pk-n small{display:block;font-size:11px;color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk-c{font-size:12px;color:var(--gold);font-variant-numeric:tabular-nums;white-space:nowrap}
+.over{margin:0 0 8px;padding:6px 10px;border-radius:10px;background:#fdecea;color:#a32424;font-size:12px}
+.pop-act{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pop-act button{border:0;background:var(--ink);color:#fff;border-radius:8px;padding:5px 10px;font:inherit;font-size:12px;cursor:pointer}
+.pop-act button small{opacity:.7}
+.pop-act .pa-del{background:#fff;color:#c0392b;border:1px solid #f0b4ac}
+#itinKicker a{color:var(--jade);text-decoration:underline;letter-spacing:0}
+.lunch{margin:-2px 0 8px 42px;font-size:12px;color:#8a5a00;background:var(--gold-soft);border-radius:8px;padding:5px 9px}
+.itin-foot{display:flex;gap:8px;padding:12px 18px 16px;border-top:1px solid var(--line);background:rgba(255,255,255,.7)}
+.itin-foot button{flex:1;padding:11px;border-radius:12px;font:inherit;font-weight:600;cursor:pointer}
+.btn-dark{border:0;background:var(--ink);color:#fff}
+.btn-light{border:1px solid var(--line);background:#fff;color:var(--text)}
+
+/* 地图元素 */
+.mk{display:grid;place-items:center;border-radius:50%;color:#fff;font-weight:700;transition:transform .15s}
+.mk.poi{width:22px;height:22px;font-size:12px;background:#fff;border:2px solid var(--cc);box-shadow:0 1px 4px rgba(0,0,0,.25)}
+.mk.poi.dim{opacity:.55}
+.mk.sel{width:34px;height:34px;font-size:14px;background:var(--cc);border:3px solid #fff;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.mk.sel .no{position:absolute;top:-7px;right:-7px;background:var(--dc);color:#fff;font-size:10px;width:17px;height:17px;border-radius:50%;display:grid;place-items:center;border:2px solid #fff}
+.mk.hl{transform:scale(1.35)}
+.mk.start{width:30px;height:30px;background:var(--ink);border:3px solid #fff;font-size:14px;box-shadow:0 3px 10px rgba(0,0,0,.35)}
+.mk-label{background:none;border:0;box-shadow:none;font-size:12px;font-weight:600;color:var(--ink);text-shadow:0 0 3px #fff,0 0 3px #fff,0 0 3px #fff;white-space:nowrap}
+.mk-label::before{display:none}
+.route-flow{stroke-dasharray:2 14;animation:flow 1.2s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-16}}
+.legend{position:fixed;left:424px;bottom:16px;z-index:5;display:flex;gap:12px;align-items:center;background:var(--glass);backdrop-filter:blur(10px);border-radius:14px;padding:8px 14px;box-shadow:var(--shadow);font-size:12px;color:var(--text-2)}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:4px;vertical-align:-1px}
+.legend label{display:flex;align-items:center;gap:5px;cursor:pointer;padding-left:10px;border-left:1px solid var(--line)}
+.leaflet-popup-content-wrapper{border-radius:14px}
+.leaflet-popup-content{margin:12px 14px;font:13px/1.55 inherit}
+.pop b{font-size:14px}.pop p{margin:3px 0 0;color:var(--text-2)}.pop small{color:var(--text-3)}
+
+/* 产地看板 */
+#producer,#onboard,#match{position:fixed;inset:0;top:0;z-index:8;background:var(--paper);overflow:auto;padding:96px max(24px,calc((100% - 1180px)/2)) 30px;display:none}
+#producer.active,#onboard.active,#match.active{display:block}
+
+/* 产地入驻 · 产销对接 */
+.m-hero{display:flex;align-items:flex-end;gap:20px;margin-bottom:18px}
+.m-hero h2{margin:0;font-size:24px;color:var(--ink);letter-spacing:1px}
+.m-hero p{margin:2px 0 0;color:var(--text-2)}
+.loop{display:grid;grid-template-columns:1fr 28px 1fr 28px 1fr 28px 1fr;align-items:stretch;margin-bottom:22px}
+.loop .node{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px;position:relative}
+.loop .node.core{background:var(--ink);color:#f3efe4;border-color:var(--ink)}
+.loop .node.core p{color:#b9c7c0}
+.loop .node .ic{font-size:24px}
+.loop .node b{display:block;font-size:15px;margin:4px 0 2px}
+.loop .node p{margin:0;font-size:12.5px;color:var(--text-2)}
+.loop .node .money{display:inline-block;margin-top:8px;font-size:11px;padding:2px 8px;border-radius:99px;background:var(--gold-soft);color:#8a5a00}
+.loop .arrow{display:grid;place-items:center;color:var(--gold);font-size:20px}
+.sec-h{display:flex;align-items:baseline;gap:10px;margin:26px 0 12px}
+.sec-h b{font-size:18px;color:var(--ink)}
+.sec-h span{color:var(--text-2);font-size:13px}
+.onboard{display:grid;grid-template-columns:340px 1fr;gap:18px}
+.phone{background:#111;border-radius:34px;padding:10px;box-shadow:var(--shadow)}
+.phone .scr{background:var(--paper);border-radius:26px;overflow:hidden}
+.phone .bar{background:var(--ink);color:#f3efe4;padding:14px 16px 12px;font-size:13px}
+.phone .bar b{display:block;font-size:15px}
+.phone .body{padding:12px 14px 16px}
+.photos{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:12px}
+.photo{aspect-ratio:4/3;border-radius:12px;display:flex;flex-direction:column;justify-content:flex-end;padding:8px;color:#fff;font-size:12px;position:relative;overflow:hidden}
+.photo .big{position:absolute;inset:0;display:grid;place-items:center;font-size:34px;opacity:.9}
+.photo span{position:relative;background:rgba(0,0,0,.35);border-radius:6px;padding:1px 6px;align-self:flex-start}
+.photo i{position:absolute;top:6px;right:6px;font-style:normal;background:#11a34a;border-radius:99px;font-size:10px;padding:1px 6px}
+.field{display:flex;justify-content:space-between;padding:7px 2px;border-bottom:1px dashed var(--line);font-size:13px}
+.field span{color:var(--text-2)}
+.submit{margin-top:12px;width:100%;padding:11px;border:0;border-radius:12px;background:var(--jade);color:#fff;font:inherit;font-weight:600}
+.checks{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px}
+.checks h3{margin:0 0 10px;font-size:15px;color:var(--ink)}
+.ck-row{display:grid;grid-template-columns:28px 1fr auto;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.ck-row:last-child{border-bottom:0}
+.ck-row .n{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;background:var(--jade-soft);color:var(--jade);font-weight:700;font-size:12px}
+.ck-row b{font-size:14px}
+.ck-row p{margin:2px 0 0;font-size:12.5px;color:var(--text-2)}
+.ck-row code{font-size:11.5px;background:var(--paper);padding:1px 5px;border-radius:5px;color:var(--text)}
+.st{font-size:11px;padding:2px 8px;border-radius:99px;align-self:start;white-space:nowrap}
+.st.ok{background:#e2f3e5;color:#11632a}.st.warn{background:var(--gold-soft);color:#8a5a00}.st.api{background:#e6efff;color:#1f4fb3}
+.match{display:grid;grid-template-columns:1fr 1.4fr;gap:18px}
+.sup{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;margin-bottom:10px;display:flex;gap:12px;align-items:center}
+.sup .ic{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;font-size:22px;background:var(--paper);flex:none}
+.sup b{font-size:14px}.sup p{margin:1px 0 0;font-size:12px;color:var(--text-2)}
+.sup .qty{margin-left:auto;text-align:right;font-size:12px;color:var(--text-2)}
+.sup .qty b{display:block;font-size:16px;color:var(--ink)}
+.dem{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:14px 16px;margin-bottom:10px}
+.dem-top{display:flex;align-items:center;gap:10px}
+.dem-top b{font-size:14px}
+.dem-top .who{font-size:12px;color:var(--text-2)}
+.score{margin-left:auto;text-align:right}
+.score b{font-size:22px;color:var(--jade);font-variant-numeric:tabular-nums}
+.score small{display:block;font-size:11px;color:var(--text-3);margin-top:-4px}
+.dem .need{font-size:13px;margin:6px 0 8px}
+.factors{display:flex;flex-wrap:wrap;gap:6px}
+.factor{font-size:11.5px;padding:3px 8px;border-radius:8px;background:var(--paper);color:var(--text-2)}
+.factor.ok{background:#e2f3e5;color:#11632a}.factor.api{background:#e6efff;color:#1f4fb3}.factor.warn{background:var(--gold-soft);color:#8a5a00}
+.dem .go{margin-top:10px;display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--text-2)}
+.dem .go button{border:0;background:var(--ink);color:#fff;font:inherit;font-size:12px;padding:6px 14px;border-radius:9px;cursor:pointer}
+.dprod{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.dcard{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px;position:relative;overflow:hidden}
+.dcard::after{content:"";position:absolute;right:-30px;top:-30px;width:110px;height:110px;border-radius:50%;background:var(--gold-soft);opacity:.7}
+.dcard .ic{font-size:26px;position:relative;z-index:1}
+.dcard h4{margin:6px 0 4px;font-size:16px;color:var(--ink);position:relative;z-index:1}
+.dcard p{margin:0 0 10px;font-size:13px;color:var(--text-2);position:relative;z-index:1}
+.dcard ul{margin:0;padding-left:18px;font-size:12.5px;color:var(--text);position:relative;z-index:1}
+.dcard .bill{margin-top:12px;font-size:12px;color:#8a5a00;background:var(--gold-soft);border-radius:8px;padding:5px 9px;display:inline-block;position:relative;z-index:1}
+.rights{margin-top:14px;display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.right{border-radius:12px;padding:12px 14px;font-size:12.5px;color:var(--text-2);background:var(--surface);border:1px dashed var(--line)}
+.right b{display:block;color:var(--ink);font-size:13px;margin-bottom:2px}
+.prod-head{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.prod-head h2{margin:0;font-size:22px;color:var(--ink);letter-spacing:1px}
+.prod-head .exp{margin-left:auto;padding:8px 14px;border-radius:10px;font:inherit;font-size:13px;cursor:pointer}
+.kpis{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px}
+.kpi .label{font-size:12px;color:var(--text-2)}
+.kpi .val{font-size:28px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.kpi .delta{font-size:12px;color:var(--text-2)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.cc{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.cc h3{margin:0;font-size:15px;color:var(--ink)}
+.cc .cap{color:var(--text-2);font-size:12px;margin:2px 0 12px}
+.hbar{display:grid;grid-template-columns:120px 1fr 52px;align-items:center;gap:8px;margin:7px 0;font-size:13px}
+.hbar .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hbar .track{height:14px}
+.hbar .fill{display:block;height:100%;background:var(--day1);border-radius:0 4px 4px 0}
+.hbar .fill.hi{background:var(--gold)}
+.hbar .v{text-align:right;color:var(--text-2);font-variant-numeric:tabular-nums}
+.vbars{display:flex;align-items:flex-end;gap:6px;height:160px;border-bottom:1px solid var(--line)}
+.vbars .col{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;height:100%}
+.vbars .b{width:70%;background:var(--day1);border-radius:4px 4px 0 0}
+.vbars .top{font-size:11px;color:var(--text-2)}
+.vlabels{display:flex;gap:6px}.vlabels span{flex:1;text-align:center;font-size:11px;color:var(--text-2);padding-top:4px}
+.insights{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:16px}
+.insight{background:var(--surface);border:1px solid var(--line);border-top:3px solid var(--gold);border-radius:var(--r);padding:14px 16px}
+.insight h4{margin:0 0 4px;font-size:14px;color:var(--ink)}
+.insight p{margin:0;color:var(--text-2);font-size:13px}
+.diag{background:linear-gradient(160deg,#fffaf0,#f4ead5);border:1px solid #ecdcb8;border-radius:var(--r);padding:18px;margin-bottom:16px}
+.diag h3{margin:0 0 4px;color:#7a4b00;font-size:15px}
+.diag p{margin:0 0 12px;color:var(--text-2);font-size:13px}
+.compare{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.cmp{background:#fff;border-radius:12px;padding:12px}
+.cmp .label{font-size:12px;color:var(--text-2)}
+.cmp .row{display:flex;justify-content:space-between;margin-top:4px;font-variant-numeric:tabular-nums}
+details{margin-top:10px}summary{cursor:pointer;color:var(--text-2);font-size:12px}
+table{border-collapse:collapse;width:100%;font-size:12px;margin-top:6px}td,th{border-bottom:1px solid var(--line);padding:4px 6px;text-align:left}
+
+/* 海报 */
+.modal{position:fixed;inset:0;background:rgba(10,20,18,.55);backdrop-filter:blur(4px);display:none;place-items:center;z-index:30}
+.modal.open{display:grid}
+.poster{width:360px;border-radius:22px;overflow:hidden;background:#0f2a24;color:#f3efe4;box-shadow:0 30px 80px rgba(0,0,0,.45)}
+.poster .top{padding:24px 22px 18px;background:radial-gradient(120% 90% at 100% 0%,rgba(200,144,46,.5),transparent 60%),linear-gradient(160deg,#1d4a3f,#0f2a24)}
+.poster .k{font-size:11px;letter-spacing:4px;color:#d9c49a}
+.poster h3{margin:6px 0 4px;font-size:22px;letter-spacing:2px;line-height:1.35}
+.poster .sub{font-size:12px;color:#b9c7c0}
+.poster ol{margin:0;padding:14px 22px 6px 40px;font-size:13px;color:#e4ddcc;background:#13342c}
+.poster ol li{margin:2px 0}
+.poster .bottom{display:flex;gap:14px;align-items:center;padding:14px 22px 20px;background:#13342c}
+.poster .bottom svg{background:#fff;border-radius:8px;padding:6px;flex:none}
+.poster .bottom small{font-size:11px;color:#9fb2a9;line-height:1.5}
+.poster .bottom b{display:block;color:#fff;font-size:13px}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:#fff;font-size:12px;padding:6px 9px;border-radius:8px;z-index:40;opacity:0}
+.mk-label.hide{visibility:hidden}
+@media (max-width:1100px){#itin{width:360px}.legend{display:none}}
+@media (hover:none){.tools{opacity:1}.compact .stop p{max-height:0}}
+/* 手机：顶栏两行，面板改为底部抽屉 */
+@media (max-width:760px){
+  .topbar{top:8px;left:8px;right:8px;height:auto;flex-wrap:wrap;gap:6px 8px;padding:8px 8px 8px 10px;border-radius:14px}
+  .brand .seal{width:30px;height:30px;font-size:15px}.brand b{display:none}
+  .tabs{margin-left:0}.tabs button{padding:5px 10px}
+  .topbar .note{display:none}
+  #modeSw{margin-left:auto}
+  .biz .subtabs{order:9;flex-basis:100%;margin:0;padding:4px 0 0;border-left:0;border-top:1px solid rgba(255,255,255,.12);justify-content:space-around}
+  .hero{padding:14px 16px 12px}.hero h1{font-size:22px}.hero svg.mount{height:46px}
+  .season{margin-top:10px;padding:6px 10px}
+  .scroll{padding:14px}
+  .itin-head{padding:14px 16px 10px}.itin-head h2{font-size:18px;margin-bottom:8px}
+  .stats b{font-size:15px}
+  .itin-foot{padding:10px 14px 12px}
+  #producer,#onboard,#match{padding:118px 14px 24px}
+  .kpis{grid-template-columns:repeat(2,1fr)}
+  .grid2,.insights,.onboard,.match,.dprod,.rights,.compare{grid-template-columns:1fr}
+  .loop{grid-template-columns:1fr;gap:6px}.loop .arrow{transform:rotate(90deg);height:20px}
+  .prod-head .seg{width:100%!important}
+  .m-hero{flex-wrap:wrap}
+  .fixbox{width:calc(100vw - 32px)}
+}
+/*__INCLUDE:ui.css__*/
+/*__INCLUDE:onboard.css__*/
+/*__INCLUDE:mobile.css__*/
+</style>
+</head>
+<body class="compact">
+<div id="map"></div>
+
+<header class="topbar">
+  <div class="brand"><div class="seal serif">鲜</div><div><b class="serif">鲜途</b></div></div>
+  <nav class="tabs" id="roleTabs" role="tablist">
+    <button role="tab" data-role="visitor" aria-selected="true">🧳 游客</button>
+    <button role="tab" data-role="biz" aria-selected="false">🏛 文旅 · 商家</button>
+  </nav>
+  <nav class="subtabs" id="bizTabs" role="tablist">
+    <button role="tab" data-tab="producer" aria-selected="true">客群洞察</button>
+    <button role="tab" data-tab="onboard" aria-selected="false">产地入驻</button>
+    <button role="tab" data-tab="match" aria-selected="false">产销对接</button>
+  </nav>
+  <span class="note">原型演示</span>
+  <div class="layer-sw" id="modeSw"><button data-mode="compact" aria-pressed="true">精简</button><button data-mode="detail" aria-pressed="false">详情</button></div>
+  <div class="layer-sw"><button data-base="std" aria-pressed="true">标准</button><button data-base="sat" aria-pressed="false">卫星</button></div>
+  <button class="help" id="helpBtn" title="使用引导" aria-label="使用引导">?</button>
+</header>
+
+<!-- 规划面板 -->
+<aside class="panel" id="planner">
+  <div class="hero">
+    <svg class="mount" viewBox="0 0 400 70" preserveAspectRatio="none"><path d="M0 70 L0 48 L40 30 L70 44 L110 14 L150 40 L185 26 L220 46 L260 18 L300 38 L335 24 L370 42 L400 32 L400 70Z" fill="#fff"/></svg>
+    <h1 class="serif" id="heroTitle">安州 · 北川</h1>
+    <p id="heroSub">山水羌韵 · 一橙一桃</p>
+    <div class="regions" id="regionSw"></div>
+    <div class="season" id="seasonBox"></div>
+  </div>
+  <div class="scroll">
+    <div class="step">
+      <h3><i>1</i>出发</h3>
+      <div class="locate"><span style="font-size:20px">📍</span><div><b>IP 定位：四川省成都市</b><small id="locSub">高铁到绵阳站后自驾</small></div></div>
+    </div>
+    <div class="step">
+      <h3><i>2</i>出发日期</h3>
+      <div class="dates" id="dates"></div>
+      <div class="mcal" id="mcal"></div>
+    </div>
+    <div class="step">
+      <h3><i>3</i>玩几天 · 节奏</h3>
+      <div class="seg" id="daysSeg"><button data-v="1">一日</button><button data-v="2">两日</button><button data-v="3">三日</button></div>
+      <div class="seg" id="paceSeg" style="margin-top:8px"><button data-v="relax">悠闲</button><button data-v="normal">适中</button><button data-v="tight">紧凑</button></div>
+    </div>
+    <div class="step">
+      <h3><i>4</i>想怎么玩</h3>
+      <div class="chips" id="chips"></div>
+    </div>
+  </div>
+</aside>
+
+<!-- 行程面板 -->
+<aside class="panel" id="itin">
+  <div class="itin-head">
+    <div class="kicker" id="itinKicker"></div>
+    <h2 class="serif" id="itinTitle"></h2>
+    <div class="stats" id="itinStats"></div>
+    <div class="tags-row" id="itinTags"></div>
+  </div>
+  <div class="scroll" id="itinBody"></div>
+  <div class="itin-foot"><button class="btn-light" id="posterBtn">🖼 生成行程海报</button><button class="btn-dark" id="navBtn" title="在高德地图中导航到第一站">🧭 高德导航</button></div>
+</aside>
+
+<div class="legend" id="legend"></div>
+
+<!-- 产地看板 -->
+<main id="producer">
+  <div class="prod-head">
+    <h2 class="serif">客群洞察</h2>
+    <div class="seg" id="siteSeg" style="width:440px"><button data-site="kiwi" aria-pressed="true">🥝 安猕产地群 · 品牌 / 区域</button><button data-site="ancheng" aria-pressed="false">🍊 安橙基地 · 单个产地</button></div>
+    <button class="btn-light exp" id="expBtn">⬇ 导出数据</button>
+  </div>
+  <div id="prodBody"></div>
+</main>
+
+<!-- 产地入驻 -->
+<main id="onboard">
+  <div class="m-hero"><div><h2 class="serif">产地入驻</h2></div></div>
+
+
+  <div class="sec-h"><b>拍照入驻</b></div>
+  <div class="ob-steps" id="obSteps"></div>
+  <div class="onboard">
+    <div class="phone"><div class="scr">
+      <div class="bar"><small style="opacity:.7">鲜途 · 商家端</small><b id="obBar">产地入驻</b></div>
+      <div class="body" id="obBody"></div>
+    </div></div>
+    <div class="ob-side">
+      <div class="ob-tip" id="obTip"></div>
+      <div class="ob-map" id="obMap"></div>
+    </div>
+  </div>
+  <div class="sec-h"><b>商业闭环</b></div>
+  <div class="loop">
+    <div class="node"><div class="ic">🧑‍🌾</div><b>产地商家</b><p>拍照免费入驻</p><span class="money">得：流量 · 订单 · 数据分成</span></div>
+    <div class="arrow">➜</div>
+    <div class="node core"><div class="ic">🗺️</div><b>高德 · 千舆</b><p>产地数据 · 智能撮合</p><span class="money">得：数据产品收入</span></div>
+    <div class="arrow">➜</div>
+    <div class="node"><div class="ic">🏢</div><b>销售 / 采购企业</b><p>按需购买数据与撮合</p><span class="money">付：数据订阅 · 撮合佣金</span></div>
+    <div class="arrow">➜</div>
+    <div class="node"><div class="ic">🧳</div><b>游客</b><p>按产季去产地玩和买</p><span class="money">带来：到店客流</span></div>
+  </div>
+</main>
+
+<!-- 产销对接 -->
+<main id="match">
+  <div class="m-hero"><div><h2 class="serif">产销对接</h2></div></div>
+  <div class="sec-h"><b>智能撮合</b></div>
+  <div class="match">
+    <div id="supList">
+      <div style="font-size:12px;color:var(--text-2);margin-bottom:8px;font-weight:600">产地供给</div>
+      <div class="sup"><span class="ic">🍊</span><div><b>安橙基地</b><p>果冻橙 · 12–1 月 · 安橙品牌</p></div><div class="qty"><b>80 吨</b>本季可供</div></div>
+      <div class="sup"><span class="ic">🥝</span><div><b>猕汁源 / 乐兴合作社</b><p>红心猕猴桃 · 8–9 月 · 安猕品牌</p></div><div class="qty"><b>120 吨</b>可预售</div></div>
+      <div class="sup"><span class="ic">🥓</span><div><b>羌韵山腊肉</b><p>北川老腊肉 · 全年 · 冬季旺</p></div><div class="qty"><b>5 吨</b>月供</div></div>
+      <div class="sup"><span class="ic">🛒</span><div><b>黄土镇综合市场</b><p>山货集采 · 多品类</p></div><div class="qty"><b>集采</b>按需</div></div>
+    </div>
+    <div id="demList">
+      <div style="font-size:12px;color:var(--text-2);margin-bottom:8px;font-weight:600">采购需求</div>
+      <div class="dem"><div class="dem-top"><span style="font-size:22px">🏬</span><div><b>成都 · 生鲜连锁 A</b><div class="who">需求：12 月果冻橙 30 吨，48 小时内到仓</div></div><div class="score"><b>94</b><small>匹配度</small></div></div>
+        <div class="factors"><span class="factor ok">✓ 品类：果冻橙</span><span class="factor ok">✓ 产季：12 月当季</span><span class="factor api">🚚 安橙基地→成都 144 km · 2.1 h</span><span class="factor api">👥 成都是第一外地客源（5.1%）</span><span class="factor ok">✓ 安橙品牌</span></div>
+        <div class="go"><span>推荐供给：安橙基地 · 80 吨可满足</span><button class="deal">发起对接</button></div></div>
+      <div class="dem"><div class="dem-top"><span style="font-size:22px">🎁</span><div><b>重庆 · 社区团购平台 B</b><div class="who">需求：春节年货礼盒（果冻橙 + 腊肉）2 万盒</div></div><div class="score"><b>88</b><small>匹配度</small></div></div>
+        <div class="factors"><span class="factor ok">✓ 组合供给：安橙 + 北川腊肉</span><span class="factor ok">✓ 产季：1 月</span><span class="factor api">🚚 安橙基地→重庆 347 km · 4.2 h</span><span class="factor warn">需拼单两个产地</span></div>
+        <div class="go"><span>推荐供给：安橙基地 + 羌韵山腊肉</span><button class="deal">发起对接</button></div></div>
+      <div class="dem"><div class="dem-top"><span style="font-size:22px">📦</span><div><b>成都 · 礼品电商 C</b><div class="who">需求：明年 8 月红心猕猴桃预售 50 吨</div></div><div class="score"><b>91</b><small>匹配度</small></div></div>
+        <div class="factors"><span class="factor ok">✓ 品类：红心猕猴桃</span><span class="factor ok">✓ 产季：8–9 月</span><span class="factor api">🚚 猕汁源→成都 125 km · 1.8 h</span><span class="factor api">👥 25–34 岁占 47%</span></div>
+        <div class="go"><span>推荐供给：猕汁源 / 乐兴合作社</span><button class="deal">发起对接</button></div></div>
+      <div class="dem" style="opacity:.75"><div class="dem-top"><span style="font-size:22px">🚛</span><div><b>西安 · 水果批发商 D</b><div class="who">需求：跨省批量采购</div></div><div class="score"><b style="color:var(--text-3)">—</b><small>待测算</small></div></div>
+        <div class="factors"><span class="factor warn">跨省运距待接入干线物流</span></div></div>
+    </div>
+  </div>
+
+  <div class="sec-h"><b>数据服务</b></div>
+  <div class="dprod">
+    <div class="dcard"><div class="ic">🗺️</div><h4>产地供给图谱</h4><p>哪里产、产多少、何时熟、谁认证</p><span class="bill">按区域订阅</span></div>
+    <div class="dcard"><div class="ic">👥</div><h4>产地客群与消费洞察</h4><p>客源城市、年龄、消费力、旺淡季变化</p><span class="bill">按报告 / 调用计费</span></div>
+    <div class="dcard"><div class="ic">🤝</div><h4>撮合与履约</h4><p>智能匹配、运距测算、集采、预售锁量</p><span class="bill">按成交佣金</span></div>
+  </div>
+  <div class="rights">
+    <div class="right"><b>🔓 公开数据</b>位置、品类、产季、认证 · 免费</div>
+    <div class="right"><b>🔐 授权数据</b>产量、价格 · 商家授权，收益分成</div>
+    <div class="right"><b>📊 聚合匿名数据</b>客群画像 · 不含个人信息</div>
+  </div>
+</main>
+
+<div class="modal" id="fixModal"><div class="fixbox" id="fixBox"></div></div>
+<div class="modal" id="posterModal"><div class="poster" id="poster"></div></div>
+<div class="tip" id="tip"></div>
+
+<script>
+/* ===== 千舆 API 实测数据（2026-12-02）：等时圈、客群画像、23 个点位两两驾车路线 ===== */
+const DATA = /*__DATA__*/;
+
+/* ===== 玩法（品类） ===== */
+const CATS = {
+  pick:   {name:"果园采摘",icon:"🍊",color:"var(--c-pick)",desc:"安橙 · 红心猕猴桃"},
+  culture:{name:"羌族文化",icon:"🏯",color:"var(--c-culture)",desc:"羌王城 · 羌寨 · 非遗"},
+  scenic: {name:"山水景区",icon:"⛰️",color:"var(--c-scenic)",desc:"寻龙山 · 九皇山 · 白水湖"},
+  spa:    {name:"温泉康养",icon:"♨️",color:"var(--c-spa)",desc:"罗浮山温泉"},
+  food:   {name:"地道美食",icon:"🍲",color:"var(--c-food)",desc:"农家菜 · 羌家菜"},
+  memory: {name:"地震记忆研学",icon:"🕯️",color:"var(--c-memory)",desc:"老县城遗址 · 纪念馆"},
+  shop:   {name:"山货赶集",icon:"🛒",color:"var(--c-shop)",desc:"赶集日的乡镇集市 · 老腊肉"},
+  stay:   {name:"特色民宿",icon:"🛏️",color:"var(--c-stay)",desc:"私汤 · 羌寨 · 山居"},
+};
+/* ===== 点位（坐标与 poiId 来自千舆关键词搜索） ===== */
+let P = {
+  start:{name:"绵阳火车站",cat:"start",lon:104.714476,lat:31.456878},
+  ancheng:{name:"安橙基地",poiId:"B0J0AC3KZ5",cat:"pick",lon:104.599936,lat:31.587261,stay:100,score:9,months:[12,1],
+    desc:"花荄镇九合村，万亩果园里亲手摘「安橙」果冻橙",badges:[["ok","✓ 产地直供"],["gold","区域公共品牌"]]},
+  kiwi:{name:"猕汁源红心猕猴桃",poiId:"B0J3BAMLI4",cat:"pick",lon:104.432002,lat:31.544793,stay:90,score:8,months:[8,9],
+    desc:"黄土镇乐兴，西南红阳猕猴桃核心产区，紧邻合作社",badges:[["ok","✓ 产地直供"],["gold","安猕"]]},
+  weisite:{name:"维斯特农业休闲旅游区",poiId:"B0FFFRSXRU",cat:"pick",lon:104.451329,lat:31.614430,stay:60,score:4,
+    desc:"北川新县城旁的农业观光园，适合亲子"},
+  market:{name:"黄土镇综合市场",poiId:"B0LKAH8RES",cat:"shop",lon:104.484375,lat:31.586975,stay:35,score:5,marketDep:true,
+    desc:"产地集市：山货、腊味、时令鲜果，价格实在",badges:[["ok","产地集市"]]},
+  qiangwang:{name:"罗浮山羌王城",poiId:"B03300QAVO",cat:"culture",lon:104.342130,lat:31.592355,stay:75,score:8,
+    desc:"罗浮山下的羌风古城，苏家大院、飞鸣禅院",badges:[["red","羌风古城"]]},
+  luofu:{name:"罗浮山温泉度假区",poiId:"B03300RBVY",cat:"spa",lon:104.344228,lat:31.583051,stay:120,score:8,
+    desc:"山间温泉小镇，冬日泡汤首选",badges:[["gold","冬季推荐"]]},
+  anzhi:{name:"安之慕舍私汤民宿",poiId:"B0L3MLNKKJ",cat:"stay",lon:104.350221,lat:31.591566,
+    desc:"罗浮山温泉小镇 · 房间带私汤",spa:true},
+  baishui:{name:"白水湖旅游景区",poiId:"B03300138B",cat:"scenic",lon:104.271033,lat:31.528276,stay:120,score:6,
+    desc:"雎水镇省级景区，湖光山色",badges:[["gold","省级景区"]]},
+  qianfo:{name:"千佛山风景旅游区",poiId:"B0LBSDUB0S",cat:"scenic",lon:104.258398,lat:31.725277,stay:150,score:7,
+    desc:"安州西北的国家级景点，含千佛山战役纪念馆",badges:[["gold","国家级景点"]]},
+  xunlong:{name:"北川寻龙山景区",poiId:"B03300PZJQ",cat:"scenic",lon:104.432334,lat:31.622111,stay:150,score:8,
+    desc:"安州与北川交界，山林峡谷与「龙隐镇」",badges:[["gold","国家级景点"]]},
+  bananqia:{name:"北川巴拿恰",poiId:"B03300PI8E",cat:"culture",lon:104.463935,lat:31.607532,stay:75,score:7,
+    desc:"北川新县城羌风街区：禹王广场、禹穴沟、羌绣体验馆",badges:[["gold","国家级景点"],["red","羌绣"]]},
+  museum:{name:"羌族民俗博物馆",poiId:"B03300QQ4X",cat:"culture",lon:104.471899,lat:31.610924,stay:60,score:6,
+    desc:"一馆读懂羌族的历史、服饰与民俗"},
+  jina:{name:"吉娜羌寨",poiId:"B0H2PHP4TY",cat:"culture",lon:104.435902,lat:31.733101,stay:90,score:8,
+    desc:"擂鼓镇震后重建的羌寨，吉娜神树、羌家院落",badges:[["red","羌寨"]]},
+  guqiang:{name:"古羌部落·羌家菜",poiId:"B0J6V5AMYE",cat:"food",lon:104.438102,lat:31.733243,stay:60,score:6,
+    desc:"吉娜羌寨内，羌家菜与民宿一体",lodge:true},
+  qiangxiu:{name:"北川羌绣非遗工坊",poiId:"B0LDCXXNYY",cat:"culture",lon:104.433369,lat:31.782183,stay:50,score:6,
+    desc:"跟绣娘学一针羌绣，带走非遗手作",badges:[["red","非遗"]]},
+  memorial:{name:"5·12汶川特大地震纪念馆",poiId:"B03300Q2JR",cat:"memory",lon:104.450480,lat:31.810275,stay:75,score:9,
+    desc:"任家坪，铭记灾难与重建",badges:[["gold","研学"]]},
+  oldcounty:{name:"北川老县城地震遗址",poiId:"B03300PMD8",cat:"memory",lon:104.463161,lat:31.832527,stay:75,score:9,
+    desc:"曲山镇，保存完整的地震遗址",badges:[["gold","国家级景点"],["gold","研学"]]},
+  larou:{name:"羌韵山腊肉",poiId:"B0KRCOFWPR",cat:"shop",lon:104.452719,lat:31.808692,stay:25,score:5,
+    desc:"曲山路，北川老腊肉可真空打包带走",badges:[["ok","山货"]]},
+  jiuhuang:{name:"九皇山景区",poiId:"B033002PMG",cat:"scenic",lon:104.689652,lat:31.934696,stay:180,score:8,
+    desc:"桂溪镇国家级景点，山地峡谷与羌风",badges:[["gold","国家级景点"]]},
+  yaowang:{name:"药王谷",poiId:"B0330039Y5",cat:"scenic",lon:104.678434,lat:31.893720,stay:120,score:7,months:[3,4],
+    desc:"国家级景点，森林康养，春季花期最佳",badges:[["gold","国家级景点"]]},
+  youran:{name:"悠然山里民宿",poiId:"B0M2KSIB6L",cat:"stay",lon:104.680875,lat:31.926875,desc:"九皇山脚的山居民宿"},
+  maoergou:{name:"猫儿沟农庄",poiId:"B03300Q4BJ",cat:"food",lon:104.585418,lat:31.563775,stay:60,score:6,
+    desc:"花荄镇联丰村农家菜，离安橙基地约 10 分钟"},
+};
+let LODGES=["anzhi","guqiang","youran"];
+
+/* ===== 赶集日：按公历日期，来源「绵阳各地区赶集时间表」；乡镇归属由千舆逆地理编码确定 ===== */
+let MARKETS={
+  花荄:{rule:"even",at:"安橙基地"},黄土:{rule:"odd",at:"黄土镇综合市场"},乐兴:{rule:[4,7,10],at:"猕猴桃产区"},
+  桑枣:{rule:"even",at:"罗浮山"},雎水:{rule:"odd",at:"白水湖"},擂鼓:{rule:"odd",at:"吉娜羌寨"},
+  曲山:{rule:"daily",at:"老县城遗址"},桂溪:{rule:[1,4,7],at:"九皇山"},永昌:{rule:null},千佛:{rule:null},
+};
+let TOWN_OF={ancheng:"花荄",maoergou:"花荄",market:"黄土",kiwi:"乐兴",qiangwang:"桑枣",luofu:"桑枣",anzhi:"桑枣",
+  baishui:"雎水",qianfo:"千佛",xunlong:"永昌",bananqia:"永昌",museum:"永昌",weisite:"永昌",jina:"擂鼓",guqiang:"擂鼓",
+  qiangxiu:"擂鼓",memorial:"曲山",oldcounty:"曲山",larou:"曲山",jiuhuang:"桂溪",yaowang:"桂溪",youran:"桂溪"};
+const ruleText=r=>r==="daily"?"天天赶集":r==="odd"?"单日赶集":r==="even"?"双日赶集":Array.isArray(r)?`逢 ${r.join("、")} 日`:"赶集日未收录";
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+function isMarket(town,date){const r=MARKETS[town]?.rule;if(!r)return null;const d=date.getDate();
+  if(r==="daily")return true;if(r==="odd")return d%2===1;if(r==="even")return d%2===0;return r.includes(d%10===0?10:d%10)}
+function nextMarket(town,date){for(let i=1;i<=12;i++){const x=addDays(date,i);if(isMarket(town,x))return x}return null}
+const WEEK="日一二三四五六",md=d=>`${d.getMonth()+1}/${d.getDate()}`,mdw=d=>`${md(d)} 周${WEEK[d.getDay()]}`;
+/* ===== 区域：安州样板（人工补齐 L3 产地明细）+ 自动冷启动区域（仅 L1 空间底座 + L2 公开名录） ===== */
+let MATRIX=DATA.matrix;
+const ANZHOU={id:"anzhou",title:"安州 · 北川",sub:"山水羌韵 · 一橙一桃",tag:"样板",cultureWord:"寻羌韵",foodWord:"品羌味",cultureName:"羌族文化",P,TOWN_OF,MARKETS,LODGES,MATRIX:DATA.matrix,ISO:DATA.iso};
+const REGIONS={anzhou:ANZHOU};
+const shortName=n=>n.replace(/^绵阳市|^绵阳/,"").replace(/^江油/,"").replace(/自然风景区|风景旅游区|旅游度假区|文化旅游区|风景区|旅游区|景区|(.*)$/g,"")||n;
+function fromBootstrap(r){
+  const prod=Object.fromEntries(r.products.map(p=>[p.key,p])),P2={},TOWN2={},MK2={};
+  for(const [k,n] of Object.entries(r.nodes)){
+    const p={name:n.name,poiId:n.poiId,cat:n.cat,lon:n.lon,lat:n.lat,stay:n.stay,score:n.score};
+    // 自动区域的同主题去重：名称（去掉县名）前两字相同的文旅点只排一个，如「李白故里 / 李白故居 / 李白纪念馆」
+    if(["culture","scenic"].includes(n.cat))p.theme=shortName(n.name).replace(r.name,"").slice(0,2);
+    if(n.cat!=="start"){
+      const kind=(n.poiType||"").split("|")[0].split(";").pop();
+      p.desc=`${n.town?n.town+"镇 · ":""}${kind}`;
+      if(/国家级景点/.test(n.poiType||""))p.badges=[["gold","国家级景点"]];
+      p.town=n.town;
+      if(n.status==="suspected"){const pr=prod[n.product];p.desc=`${pr.icon} ${pr.name} · ${p.desc}`;p.status="suspected";p.prod=pr;
+        p.badges=[["warn","疑似产地 · 待认领"],["gold",pr.source.replace(/（.*）/,"")]];}
+      if(n.town){TOWN2[k]=n.town;if(n.marketRule&&!MK2[n.town])MK2[n.town]={rule:n.marketRule,at:shortName(n.name).slice(0,4)}}
+    }
+    P2[k]=p;
+  }
+  return {id:r.id,title:r.name,sub:r.products.slice(0,2).map(p=>p.name).join(" · "),tag:"冷启动",auto:true,cultureWord:"访古迹",foodWord:"品美食",cultureName:"历史文化",P:P2,TOWN_OF:TOWN2,MARKETS:MK2,
+    LODGES:Object.keys(P2).filter(k=>P2[k].cat==="stay"),MATRIX:r.matrix,ISO:r.iso,stats:r.stats,products:r.products};
+}
+for(const r of Object.values(DATA.regions||{}))REGIONS[r.id]=fromBootstrap(r);
+REGIONS.jiangyou&&Object.assign(REGIONS.jiangyou,{sub:"诗仙故里 · 百合附子",cultureWord:"访李白",foodWord:"尝肥肠",cultureName:"诗仙文化"});
+let REGION=ANZHOU;
+function setRegion(id){const r=REGIONS[id];REGION=r;CATS.culture.name=r.cultureName;P=r.P;TOWN_OF=r.TOWN_OF;MARKETS=r.MARKETS;LODGES=r.LODGES;MATRIX=r.MATRIX;
+  state.plan=null;state.edited=false;setIso(r.ISO);renderHero();renderPlanner();drawPois();runPlan();}
+const SEASONS={
+  winter:{m:[12,1,2],ic:"❄️",t:"冬 · 安橙正当季",s:"摘果冻橙 → 羌王城 → 罗浮山泡汤住一晚"},
+  spring:{m:[3,4,5],ic:"🌸",t:"春 · 山花烂漫",s:"药王谷花期 · 寻龙山踏青 · 羌寨春耕"},
+  summer:{m:[6,7],ic:"🌿",t:"夏 · 山水避暑",s:"白水湖 · 九皇山峡谷清凉"},
+  kiwi:{m:[8,9],ic:"🥝",t:"秋初 · 红心猕猴桃当季",s:"黄土镇摘猕猴桃 · 巴拿恰逛羌街"},
+  autumn:{m:[10,11],ic:"🍂",t:"秋 · 羌年民俗",s:"羌年（农历十月初一）前后，羌寨最热闹"},
+};
+const PACE={relax:420,normal:510,tight:600}; // 每日可用分钟（含车程）
+const DAY_COLORS=["var(--day1)","var(--day2)","var(--day3)"];
+
+/* ===== 状态 ===== */
+const TODAY=new Date();TODAY.setHours(0,0,0,0);
+const NEXT_SAT=addDays(TODAY,((6-TODAY.getDay())+7)%7||7);
+const state={date:NEXT_SAT,month:NEXT_SAT.getMonth()+1,days:2,pace:"normal",cats:new Set(["pick","culture","spa","food"]),plan:null,site:"kiwi",base:"std"};
+const $=s=>document.querySelector(s);
+const tip=$("#tip");
+const showTip=(e,h)=>{tip.innerHTML=h;tip.style.opacity=1;tip.style.left=e.clientX+12+"px";tip.style.top=e.clientY+12+"px"};
+const hideTip=()=>tip.style.opacity=0;
+
+/* ===== 路线矩阵 ===== */
+function leg(a,b){if(a===b)return{km:0,min:0,pts:[]};const f=MATRIX[a+"|"+b];if(f)return f;const r=MATRIX[b+"|"+a];return{km:r.km,min:r.min,pts:[...r.pts].reverse()}}
+const inSeason=k=>!P[k].months||P[k].months.includes(state.month);
+
+/* ===== 行程规划（贪心：兴趣得分 − 车程惩罚，满足每日时长预算） ===== */
+function plan(){
+  const cap=PACE[state.pace],days=state.days;
+  const cands=Object.keys(P).filter(k=>{const p=P[k];if(!p.stay||!state.cats.has(p.cat))return false;
+    if(p.cat==="pick"&&p.months&&!inSeason(k))return false;return true});
+  const value=k=>{const p=P[k];let v=p.score;if(p.months&&inSeason(k))v+=4;return v};
+  const used=new Set(),themes=new Set();const out=[];let cur="start";
+  for(let d=0;d<days;d++){
+    const last=d===days-1;let t=0;const stops=[];let lunchDone=false;const date=addDays(state.date,d);
+    while(true){
+      let best=null,bv=-1e9;
+      for(const k of cands){if(used.has(k)||(P[k].theme&&themes.has(P[k].theme)))continue;
+        const L=leg(cur,k);const p=P[k];
+        // 收尾：最后一天要能回绵阳站，其余天要能到住处
+        const tail=last?leg(k,"start").min:Math.min(...LODGES.map(h=>leg(k,h).min));
+        if(t+L.min+p.stay+tail>cap)continue;
+        let v=value(k)-L.min*0.09;
+        // 美食站：每天一顿，尽量落在 11:00–13:30（出发后 150–300 分钟）
+        if(p.cat==="food"){if(lunchDone||L.min>30)continue;const at=t+L.min;v+=(at>=150&&at<=300)?4:-8}
+        // 赶集：靠赶集日才热闹的集市，非赶集日直接跳过；赶集的乡镇略加分
+        const mk=TOWN_OF[k]?isMarket(TOWN_OF[k],date):null;
+        if(p.marketDep&&mk===false)continue;
+        if(mk===true)v+=p.cat==="shop"?5:0.5;
+        // 乡场上午最热闹、午后散集：赶集点尽量 11:30 前到（出发后 180 分钟内）
+        if(p.marketDep){const at=t+L.min;v+=at<=180?3:-7}
+        if(v>bv){bv=v;best=k}}
+      if(!best||bv<0)break;
+      const L=leg(cur,best);t+=L.min;const arrive=t;t+=P[best].stay;
+      stops.push({k:best,leg:L,arrive,leave:t});used.add(best);cur=best;if(P[best].theme)themes.add(P[best].theme);
+      if(P[best].cat==="food")lunchDone=true;
+    }
+    // 午餐提示：没有选美食时，在最接近 12:00 的点位附近就餐
+    let lunchAt=-1;if(!lunchDone&&stops.length){let bd=1e9;stops.forEach((s,i)=>{const d=Math.abs(s.leave-210);if(d<bd){bd=d;lunchAt=i}})}
+    let end;
+    if(last){end={k:"start",leg:leg(cur,"start")}}
+    else{let h=LODGES.map(h=>({h,L:leg(cur,h)}));
+      if(state.cats.has("spa"))h.forEach(x=>{if(P[x.h].spa)x.L={...x.L,min:x.L.min-25}});
+      h.sort((a,b)=>a.L.min-b.L.min);const pick=h[0].h;end={k:pick,leg:leg(cur,pick)};cur=pick;used.add(pick)}
+    out.push({stops,end,lunchAt,date});
+  }
+  return out;
+}
+
+/* ===== 地图 ===== */
+const map=L.map("map",{zoomControl:false,attributionControl:false}).setView([31.68,104.5],10);
+L.control.zoom({position:"bottomright"}).addTo(map);
+const tiles={
+  std:L.tileLayer("https://webrd0{s}.is.autonavi.com/appmaptile?lang=zh_cn&size=1&scale=1&style=8&x={x}&y={y}&z={z}",{subdomains:"1234",maxZoom:18}),
+  sat:L.layerGroup([L.tileLayer("https://webst0{s}.is.autonavi.com/appmaptile?style=6&x={x}&y={y}&z={z}",{subdomains:"1234",maxZoom:18}),
+    L.tileLayer("https://webst0{s}.is.autonavi.com/appmaptile?style=8&x={x}&y={y}&z={z}",{subdomains:"1234",maxZoom:18})]),
+};
+tiles.std.addTo(map);
+let isoLayer=null;
+function setIso(poly){const on=isoLayer&&map.hasLayer(isoLayer);if(isoLayer)map.removeLayer(isoLayer);
+  isoLayer=L.polygon(poly.map(([x,y])=>[y,x]),{color:"#00a888",weight:1.5,dashArray:"6 5",fillColor:"#00a888",fillOpacity:.08,interactive:false});if(on)isoLayer.addTo(map)}
+setIso(DATA.iso);
+const poiLayer=L.layerGroup().addTo(map),routeLayer=L.layerGroup().addTo(map),selLayer=L.layerGroup().addTo(map);
+const markerEls={},MK={};
+/* 定位到某个点位并打开弹窗（入驻完成后「去地图上看」） */
+function focusNode(k){const p=P[k];if(!p)return;
+  map.flyTo([p.lat,p.lon],13,{duration:.8});map.once("moveend",()=>MK[k]?.openPopup())}
+function icon(html,cls,size){return L.divIcon({html,className:"",iconSize:[size,size],iconAnchor:[size/2,size/2]})}
+function popupHtml(k){const p=P[k],c=CATS[p.cat];
+  const t=TOWN_OF[k]&&MARKETS[TOWN_OF[k]]?TOWN_OF[k]:null,r=t&&MARKETS[t].rule,mk=t?isMarket(t,state.date):null;
+  const mkt=t?`<br><small>📍 ${t}${t==="乐兴"?"（黄土镇乐兴片区）":"镇"} · ${ruleText(r)}${mk===null?"":mk?` · ${md(state.date)} 赶集`:` · 下次 ${md(nextMarket(t,state.date))}`}<a href="#" class="fix" data-town="${t}">纠错</a></small>`:"";
+  let act="";
+  if(state.plan&&p.stay){act=inPlan(k)?`<div class="pop-act"><button class="pa-del" data-k="${k}">从行程移除</button></div>`
+    :`<div class="pop-act">${state.plan.map((d,di)=>`<button class="pa-add" data-k="${k}" data-di="${di}">加入第 ${di+1} 天 <small>+${Math.max(0,bestInsert(di,k).cost)} 分钟</small></button>`).join("")}</div>`}
+  const claim=p.status==="suspected"?`<a href="#" class="claim-l" data-k="${k}">我是这里的商家，去认领 →</a>`:p.status==="claimed"?`<br><span class="badge ok">已认领</span>`:"";
+  return `<div class="pop"><b>${p.name}</b><br><small>${c?c.icon+" "+c.name:""}</small>${mkt}<p>${p.desc||""}</p>${claim}${act}</div>`}
+function drawPois(){
+  poiLayer.clearLayers();
+  const sel=new Set(state.plan?state.plan.flatMap(d=>[...d.stops.map(s=>s.k),d.end.k]):[]);
+  Object.entries(P).forEach(([k,p])=>{if(k==="start"||sel.has(k))return;const c=CATS[p.cat];
+    const dim=!state.cats.has(p.cat)&&p.cat!=="stay";
+    MK[k]=L.marker([p.lat,p.lon],{icon:icon(`<div class="mk poi${dim?" dim":""}" style="--cc:${c.color}">${p.status==="claimed"?"✓":c.icon}</div>`,"",22)}).bindPopup(()=>popupHtml(k)).addTo(poiLayer)});
+  L.marker([P.start.lat,P.start.lon],{icon:icon('<div class="mk start">🚉</div>',"",30),zIndexOffset:900}).bindTooltip(P.start.name+" · 出发",{permanent:true,direction:"right",className:"mk-label",offset:[14,0]}).addTo(poiLayer);
+}
+function drawPlan(fit=true){
+  routeLayer.clearLayers();selLayer.clearLayers();for(const k in markerEls)delete markerEls[k];
+  if(!state.plan)return;
+  const bounds=[];let n=0;
+  state.plan.forEach((d,di)=>{
+    const col=getComputedStyle(document.documentElement).getPropertyValue(`--day${di+1}`).trim();
+    const legs=[...d.stops.map(s=>s.leg),d.end.leg];
+    legs.forEach(L0=>{const ll=L0.pts.map(([x,y])=>[y,x]);bounds.push(...ll);
+      L.polyline(ll,{color:"#fff",weight:9,opacity:.9}).addTo(routeLayer);
+      L.polyline(ll,{color:col,weight:5,opacity:.95}).addTo(routeLayer);
+      L.polyline(ll,{color:"#fff",weight:3,opacity:.9,className:"route-flow"}).addTo(routeLayer)});
+    d.stops.forEach(s=>{n++;const p=P[s.k],c=CATS[p.cat];
+      const m=MK[s.k]=L.marker([p.lat,p.lon],{icon:icon(`<div class="mk sel" data-k="${s.k}" style="--cc:${c.color};--dc:${col}">${c.icon}<span class="no">${n}</span></div>`,"",34),zIndexOffset:1000})
+        .bindTooltip(p.name,{permanent:true,direction:"right",className:"mk-label",offset:[18,0]}).bindPopup(()=>popupHtml(s.k)).addTo(selLayer);
+      m.on("mouseover",()=>hlCard(s.k,true));m.on("mouseout",()=>hlCard(s.k,false));m.on("click",()=>revealCard(s.k))});
+    if(d.end.k!=="start"){const p=P[d.end.k];
+      L.marker([p.lat,p.lon],{icon:icon(`<div class="mk sel" data-k="${d.end.k}" style="--cc:var(--c-stay);--dc:${col}">🛏️</div>`,"",34),zIndexOffset:1000})
+        .bindTooltip(p.name+" · 住",{permanent:true,direction:"right",className:"mk-label",offset:[18,0]}).bindPopup(popupHtml(d.end.k)).addTo(selLayer)}
+  });
+  const mob=innerWidth<=760;
+  if(fit&&bounds.length)map.flyToBounds(bounds,mob?{paddingTopLeft:[24,70],paddingBottomRight:[64,24],duration:.9}:{paddingTopLeft:[430,100],paddingBottomRight:[430,40],duration:.9});
+  requestAnimationFrame(declutter);
+}
+/* 标签避让：按站序保留先出现的标签，与之重叠的后续标签隐藏（悬停或点击标记仍可查看） */
+function declutter(){const kept=[];
+  document.querySelectorAll(".leaflet-tooltip.mk-label").forEach(el=>{el.classList.remove("hide");const r=el.getBoundingClientRect();
+    if(kept.some(k=>r.left<k.right&&r.right>k.left&&r.top<k.bottom&&r.bottom>k.top))el.classList.add("hide");else kept.push(r)})}
+map.on("zoomend moveend",declutter);
+function hlCard(k,on){document.querySelectorAll(`.stop[data-k="${k}"]`).forEach(e=>e.classList.toggle("hl",on))}
+function hlMarker(k,on){document.querySelectorAll(`.mk.sel[data-k="${k}"]`).forEach(e=>e.classList.toggle("hl",on))}
+document.querySelectorAll("#modeSw button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll("#modeSw button").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  document.body.classList.toggle("compact",b.dataset.mode==="compact")});
+document.querySelectorAll(".layer-sw button[data-base]").forEach(b=>b.onclick=()=>{state.base=b.dataset.base;
+  document.querySelectorAll(".layer-sw button[data-base]").forEach(x=>x.setAttribute("aria-pressed",x===b));
+  Object.values(tiles).forEach(t=>map.removeLayer(t));tiles[state.base].addTo(map);document.body.classList.toggle("sat",state.base==="sat")});
+
+/* ===== 规划面板 ===== */
+function renderHero(){
+  $("#heroTitle").textContent=REGION.title;$("#heroSub").textContent=REGION.sub;$("#locSub").textContent=`高铁到${P.start.name}后自驾`;
+  $("#regionSw").innerHTML=Object.values(REGIONS).map(r=>`<button data-r="${r.id}" aria-pressed="${r===REGION}">${r.title.replace(" · ","·")}<small>${r.tag}</small></button>`).join("");
+  $("#regionSw").querySelectorAll("button").forEach(b=>b.onclick=()=>{if(REGIONS[b.dataset.r]!==REGION)setRegion(b.dataset.r)});
+}
+function seasonOf(m){return Object.values(SEASONS).find(s=>s.m.includes(m))}
+function setDate(d){if(sameDay(d,state.date))return;changeCond(()=>{state.date=d;state.month=d.getMonth()+1})}
+/* 赶集日纠错：用户提交 → 平台结合多位用户反馈核实后更新（原型中为示意） */
+function bindFix(root){root.querySelectorAll(".fix").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();openFix(b.dataset.town)})}
+function openFix(town){
+  const towns=Object.keys(MARKETS);
+  $("#fixBox").innerHTML=`<h3>赶集日纠错</h3><p>感谢反馈！平台会结合其他用户的反馈核实后更新</p>
+    <label>乡镇<select id="fxTown">${towns.map(t=>`<option ${t===town?"selected":""}>${t}</option>`).join("")}</select></label>
+    <div class="fx-cur" id="fxCur"></div>
+    <div class="fx-opts">${["赶集日不对","临时停集 / 改期","已不再赶集","其他"].map((o,i)=>`<label><input type="radio" name="fxType" ${i?"":"checked"}> ${o}</label>`).join("")}</div>
+    <label>正确的赶集日<input id="fxVal" placeholder="例如：逢 2、5、8 日 / 双日"></label>
+    <div class="actions"><button class="btn-light" id="fxCancel">取消</button><button class="btn-dark" id="fxOk">提交纠错</button></div>`;
+  const cur=()=>{const t=$("#fxTown").value;$("#fxCur").textContent=`当前记录：${ruleText(MARKETS[t].rule)}`};
+  $("#fxTown").onchange=cur;cur();
+  $("#fxCancel").onclick=()=>$("#fixModal").classList.remove("open");
+  $("#fxOk").onclick=()=>{$("#fixBox").innerHTML=`<h3>✅ 已提交</h3><p>平台会结合其他用户的反馈核实 ${$("#fxTown").value} 的赶集日（原型演示）。核实前，行程中该镇会标注「赶集日待核实」。</p><div class="actions"><button class="btn-dark" id="fxClose">好的</button></div>`;
+    $("#fxClose").onclick=()=>$("#fixModal").classList.remove("open")};
+  $("#fixModal").classList.add("open");
+}
+const sameDay=(a,b)=>a.getTime()===b.getTime();
+function renderDates(){
+  const sat=NEXT_SAT,quick=[["本周六",sat],["本周日",addDays(sat,1)],["下周六",addDays(sat,7)],["下周日",addDays(sat,8)]];
+  const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;
+  const custom=!quick.some(([,d])=>sameDay(d,state.date));
+  $("#dates").innerHTML=quick.map(([l,d],i)=>`<button data-i="${i}" aria-pressed="${sameDay(d,state.date)}"><b>${l}</b>${md(d)}</button>`).join("")+
+    `<button class="other" aria-pressed="${custom}"><b>${custom?"周"+WEEK[state.date.getDay()]:"其他"}</b>${custom?md(state.date):"📅"}<input type="date" id="dateIn" value="${iso(state.date)}" min="${iso(TODAY)}" aria-label="选择其他出发日期"></button>`;
+  $("#dates").querySelectorAll("button[data-i]").forEach(b=>b.onclick=()=>setDate(quick[+b.dataset.i][1]));
+  $("#dateIn").onclick=e=>{try{e.target.showPicker()}catch(err){/* 不支持 showPicker 的浏览器走原生点击 */}};
+  $("#dateIn").onchange=e=>{const [y,m,d]=e.target.value.split("-").map(Number);if(y)setDate(new Date(y,m-1,d))};
+  // 赶集日历：从今天起 14 天 × 沿线乡镇
+  const days=[...Array(14)].map((_,i)=>addDays(TODAY,i));
+  const towns=Object.entries(MARKETS).filter(([,m])=>m.rule);
+  const tripDays=[...Array(state.days)].map((_,i)=>addDays(state.date,i));
+  const inTrip=d=>tripDays.some(x=>sameDay(x,d));
+  const todayOn=towns.filter(([t])=>isMarket(t,state.date)).map(([t])=>t);
+  let h=`<details id="mcalD" ${state.calOpen?"open":""}><summary><span>🗓 赶集日历</span><small title="${todayOn.join("、")}">${md(state.date)} 赶集：${todayOn.slice(0,4).join("、")||"无"}${todayOn.length>4?` 等 ${todayOn.length} 镇`:""}</small></summary>
+    <div class="cap"><span>橙点 = 赶集日</span><span>点日期切换</span></div><table><tr><th></th>`+
+    days.map((d,i)=>`<th data-i="${i}" class="${[0,6].includes(d.getDay())?"we":""} ${inTrip(d)?"sel":""}" title="${mdw(d)}">${d.getDate()}<br>${WEEK[d.getDay()]}</th>`).join("")+"</tr>";
+  towns.forEach(([t,m])=>{h+=`<tr><td title="${ruleText(m.rule)}">${t}<span style="color:var(--text-3)">·${m.at.slice(0,3)}</span></td>`+
+    days.map(d=>`<td class="${inTrip(d)?"sel":""}" title="${t} ${mdw(d)} ${isMarket(t,d)?"赶集":"非赶集日"}"><i class="${isMarket(t,d)?"":"no"}"></i></td>`).join("")+"</tr>"});
+  $("#mcal").innerHTML=h+`</table><div class="maint">赶集日有变化？<button class="fix" data-town="">纠错</button></div></details>`;
+  $("#mcal").querySelectorAll("th[data-i]").forEach(th=>th.onclick=()=>setDate(days[+th.dataset.i]));
+  $("#mcalD").ontoggle=e=>state.calOpen=e.target.open;
+  bindFix($("#mcal"));
+}
+function renderPlanner(){
+  const s=seasonOf(state.month);
+  $("#seasonBox").innerHTML=REGION.auto?`<span class="ic">🌱</span><div><b>${mdw(state.date)} · 产季待商家补充</b></div>`:`<span class="ic">${s.ic}</span><div><b>${mdw(state.date)} · ${s.t}</b></div>`;
+  renderDates();
+  [["#daysSeg","days",v=>+v],["#paceSeg","pace",v=>v]].forEach(([sel,key,conv])=>{
+    document.querySelectorAll(sel+" button").forEach(b=>{b.setAttribute("aria-pressed",conv(b.dataset.v)===state[key]);b.onclick=()=>{const v=conv(b.dataset.v);if(v!==state[key])changeCond(()=>{state[key]=v})}})});
+  const cEl=$("#chips");cEl.innerHTML="";
+  Object.entries(CATS).filter(([k])=>k!=="stay").forEach(([k,c])=>{
+    const b=document.createElement("button");b.className="chip";b.style.setProperty("--cc",c.color);b.setAttribute("aria-pressed",state.cats.has(k));
+    const inRegion=Object.values(P).filter(p=>p.cat===k&&p.stay);
+    let desc=inRegion.length?inRegion.slice(0,3).map(p=>shortName(p.name)).join(" · "):"本区域暂无";
+    if(inRegion.length===0)b.classList.add("na");
+    if(k==="pick"&&REGION.auto)desc=`<span>${REGION.products.map(p=>p.name.replace(REGION.title,"").replace(/（.*）/,"")).slice(0,4).join(" · ")} · 待认领</span>`;
+    else if(k==="pick"){const on=Object.values(P).filter(p=>p.cat==="pick"&&p.months&&p.months.includes(state.month));
+      desc=on.length?`<span style="color:var(--c-pick);font-weight:600">当季：${on.map(p=>p.name.replace("基地","").replace("猕汁源",""))[0]}</span>`:`<span>本月非产季</span>`}
+    b.innerHTML=`<span class="dot">${c.icon}</span><span><b>${c.name}</b><small class="${k==="pick"?"":"cd"}">${desc}</small></span><span class="ck">${state.cats.has(k)?"✓":""}</span>`;
+    b.onclick=()=>{if(state.cats.has(k)&&state.cats.size===1){toast("至少保留一种玩法");return}
+      changeCond(()=>{state.cats.has(k)?state.cats.delete(k):state.cats.add(k)})};cEl.appendChild(b)});
+  renderLegend();
+}
+function runPlan(){
+  state.plan=plan();state.edited=false;recompute();renderItin();
+  const ib=$("#itinBody");ib.classList.add("fresh");setTimeout(()=>ib.classList.remove("fresh"),1200);
+  $("#itin").classList.add("open");
+  drawPois();drawPlan(true)}
+/* 条件一变就重排；手动调整过的行程会被覆盖，给出撤销 */
+function changeCond(fn){
+  const snap={plan:state.plan,edited:state.edited,date:state.date,month:state.month,days:state.days,pace:state.pace,cats:new Set(state.cats)};
+  fn();renderPlanner();runPlan();
+  if(snap.edited)toast("已按新条件重排，之前的手动调整已覆盖",{undo:()=>{Object.assign(state,snap);renderPlanner();recompute();renderItin(true);drawPois();drawPlan(false)}});
+}
+
+/* ===== 行程面板 ===== */
+$("#navBtn").onclick=()=>{const k=state.plan?.flatMap(d=>d.stops)[0]?.k;if(!k)return;const p=P[k],s=P.start;
+  const u=`https://uri.amap.com/navigation?from=${s.lon},${s.lat},${encodeURIComponent(s.name)}&to=${p.lon},${p.lat},${encodeURIComponent(p.name)}&mode=car&coordinate=gaode&callnative=1&src=xiantu`;
+  window.open(u,"_blank","noopener")};
+const hhmm=min=>{const t=510+min;return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0")};
+function titleOf(){
+  const s=seasonOf(state.month);const parts=[];const ks=new Set(state.plan.flatMap(d=>d.stops.map(x=>P[x.k].cat)));
+  const ksStops=state.plan.flatMap(d=>d.stops.map(x=>x.k));
+  if(ksStops.includes("ancheng"))parts.push("摘安橙");if(ksStops.includes("kiwi"))parts.push("摘红心猕猴桃");
+  if(ks.has("pick")&&REGION.auto)parts.push("探产地");if(ks.has("culture"))parts.push(REGION.cultureWord);if(ks.has("spa"))parts.push("泡温泉");if(ks.has("scenic"))parts.push("游山水");
+  if(ks.has("memory"))parts.push("读北川");if(ks.has("food")&&parts.length<4)parts.push(REGION.foodWord);
+  return {kicker:`${mdw(state.date)} · ${["","一","两","三"][state.days]}日游`,title:parts.slice(0,4).join(" · ")||REGION.title.replace(" · ","")+"漫游"};
+}
+/* ===== 行程编辑：按用户顺序重算时间，不重新排程 ===== */
+function recompute(){
+  const pl=state.plan;let cur="start";
+  pl.forEach((d,di)=>{const last=di===pl.length-1;let t=0,lunchDone=false;
+    d.stops.forEach(s=>{s.leg=leg(cur,s.k);t+=s.leg.min;s.arrive=t;t+=P[s.k].stay;s.leave=t;cur=s.k;if(P[s.k].cat==="food")lunchDone=true});
+    d.lunchAt=-1;if(!lunchDone&&d.stops.length){let bd=1e9;d.stops.forEach((s,i)=>{const x=Math.abs(s.leave-210);if(x<bd){bd=x;d.lunchAt=i}})}
+    const endK=last?"start":d.end.k;d.end={k:endK,leg:leg(cur,endK)};d.endT=t+d.end.leg.min;if(!last)cur=endK});
+}
+const dayFrom=di=>di===0?"start":state.plan[di-1].end.k;
+const dayTo=di=>di===state.plan.length-1?"start":state.plan[di].end.k;
+const inPlan=k=>state.plan&&state.plan.some(d=>d.stops.some(s=>s.k===k)||d.end.k===k);
+/* 最省路的插入位置：比较插在每个空隙带来的绕路分钟数 */
+function bestInsert(di,k){const seq=[dayFrom(di),...state.plan[di].stops.map(s=>s.k),dayTo(di)];let best={i:0,cost:1e9};
+  for(let i=0;i<seq.length-1;i++){const c=leg(seq[i],k).min+leg(k,seq[i+1]).min-leg(seq[i],seq[i+1]).min;if(c<best.cost)best={i,cost:c}}return best}
+function applyEdit(){state.edited=true;recompute();renderItin(true);drawPois();drawPlan(false)}
+function addStop(di,k){if(inPlan(k))return;const {i,cost}=bestInsert(di,k);
+  editPlan(`已加入第 ${di+1} 天：${P[k].name}（多绕 ${Math.max(0,cost)} 分钟）`,()=>{state.plan[di].stops.splice(i,0,{k})})}
+function removeStop(k){editPlan(`已移除：${P[k].name}`,()=>{state.plan.forEach(d=>{d.stops=d.stops.filter(s=>s.k!==k)})})}
+function moveStop(k,toDi,toIdx){editPlan(`已调整：${P[k].name}`,()=>{let item;state.plan.forEach((d,di)=>{const i=d.stops.findIndex(s=>s.k===k);if(i>=0){item=d.stops.splice(i,1)[0];if(di===toDi&&i<toIdx)toIdx--}});
+  state.plan[toDi].stops.splice(toIdx,0,item)})}
+/* 顺路优化：固定起终点，枚举站点顺序取总车程最短（≤7 站穷举，否则最近邻） */
+function optimizeDay(di){const d=state.plan[di],a=dayFrom(di),b=dayTo(di),ks=d.stops.map(s=>s.k);
+  const cost=seq=>{let c=0,p=a;for(const k of seq){c+=leg(p,k).min;p=k}return c+leg(p,b).min};
+  let best=ks;
+  if(ks.length<=7){const perm=(arr)=>arr.length<2?[arr]:arr.flatMap((x,i)=>perm([...arr.slice(0,i),...arr.slice(i+1)]).map(r=>[x,...r]));
+    for(const s of perm(ks))if(cost(s)<cost(best))best=s}
+  else{const left=[...ks];best=[];let p=a;while(left.length){left.sort((x,y)=>leg(p,x).min-leg(p,y).min);p=left.shift();best.push(p)}}
+  const before=cost(ks),after=cost(best);
+  if(after>=before){toast(`第 ${di+1} 天已经是最顺的顺序`);return}
+  editPlan(`第 ${di+1} 天已顺路优化，车程少 ${before-after} 分钟`,()=>{d.stops=best.map(k=>({k}))})}
+function openPicker(di){
+  const box=$(`#pk${di}`);if(box.innerHTML){box.innerHTML="";return}
+  const cands=Object.keys(P).filter(k=>P[k].stay&&!inPlan(k)).map(k=>({k,...bestInsert(di,k)})).sort((x,y)=>x.cost-y.cost).slice(0,8);
+  box.innerHTML=`<div class="pk-h">按绕路时间排序</div>`+cands.map(c=>{const p=P[c.k],ca=CATS[p.cat];
+    return `<button data-k="${c.k}"><span class="pk-ic" style="background:${ca.color}">${ca.icon}</span><span class="pk-n">${p.name}<small>${ca.name} · 停留 ${p.stay} 分钟</small></span><span class="pk-c">+${Math.max(0,c.cost)} 分钟</span></button>`}).join("");
+  box.querySelectorAll("button").forEach(b=>b.onclick=()=>addStop(di,b.dataset.k));
+}
+function openLodge(di){
+  const box=$(`#pk${di}`);if(box.dataset.mode==="lodge"&&box.innerHTML){box.innerHTML="";box.dataset.mode="";return}
+  const last=state.plan[di].stops.at(-1)?.k||dayFrom(di);box.dataset.mode="lodge";
+  box.innerHTML=`<div class="pk-h">更换住处</div>`+LODGES.map(h=>{const p=P[h];return `<button data-k="${h}"><span class="pk-ic" style="background:var(--c-stay)">🛏️</span><span class="pk-n">${p.name}<small>${p.desc}</small></span><span class="pk-c">${leg(last,h).min} 分钟</span></button>`}).join("");
+  box.querySelectorAll("button").forEach(b=>b.onclick=()=>editPlan(`第 ${di+1} 天住处改为：${P[b.dataset.k].name}`,()=>{state.plan[di].end.k=b.dataset.k}));
+}
+
+function renderItin(keepScroll){
+  const pl=state.plan,t=titleOf();const sc=$("#itinBody").scrollTop;
+  $("#itinKicker").innerHTML=t.kicker+(state.edited?` · <a href="#" id="resetPlan">已手动调整，恢复推荐</a>`:"");$("#itinTitle").textContent=t.title;
+  const legs=pl.flatMap(d=>[...d.stops.map(s=>s.leg),d.end.leg]);
+  const km=legs.reduce((a,l)=>a+l.km,0),min=legs.reduce((a,l)=>a+l.min,0);
+  const nStops=pl.reduce((a,d)=>a+d.stops.length,0);
+  const direct=pl.flatMap(d=>d.stops).filter(s=>REGION.auto?P[s.k].status==="suspected":["pick","shop"].includes(P[s.k].cat)).length;
+  $("#itinStats").innerHTML=`<div><b>${nStops}</b><span>站点</span></div><div><b>${direct}</b><span>${REGION.auto?"待认领产地":"产地直购"}</span></div><div><b>${km.toFixed(0)}</b><span>公里</span></div><div><b>${(min/60).toFixed(1)}</b><span>小时车程</span></div>`;
+  const cats=[...new Set(pl.flatMap(d=>d.stops.map(s=>P[s.k].cat)))];
+  $("#itinTags").innerHTML=cats.map(c=>`<span class="pill">${CATS[c].icon} ${CATS[c].name}</span>`).join("")+`<span class="pill">🚗 自驾</span>`;
+  let html="";let n=0;
+  pl.forEach((d,di)=>{
+    const col=`var(--day${di+1})`;const dayMin=[...d.stops.map(s=>s.leg),d.end.leg].reduce((a,l)=>a+l.min,0);
+    const over=d.endT-PACE[state.pace];
+    html+=`<section class="day" style="--dc:${col}"><div class="day-h"><span class="no">DAY ${di+1}</span><b>${mdw(d.date)}</b><small>车程 ${dayMin} 分钟 · ${hhmm(d.endT)} ${d.end.k==="start"?"返回":"入住"}</small></div>
+      ${over>30?`<div class="over">⚠️ 比「${{relax:"悠闲",normal:"适中",tight:"紧凑"}[state.pace]}」节奏多出约 ${over} 分钟，可删掉一站或点「顺路优化」</div>`:""}${marketLine(d)}<ol class="tl" data-di="${di}">`;
+    html+=startRow(di===0?P.start.name+" · 出发":P[pl[di-1].end.k].name+" · 出发","08:30");
+    d.stops.forEach((s,i)=>{n++;const p=P[s.k],c=CATS[p.cat];
+      html+=`<li class="drive"><span></span><span>🚗 ${s.leg.min} 分钟 · ${s.leg.km} km</span></li>`;
+      const town=TOWN_OF[s.k],mk=town?isMarket(town,d.date):null;
+      const mkBadge=mk===true?`<span class="badge gold">🛒 ${town}今日赶集</span>`:mk===false&&["shop","pick","food"].includes(p.cat)?`<span class="badge">${town}今日非赶集日</span>`:"";
+      const bad=(p.badges||[]).map(([cl,tx])=>`<span class="badge ${cl}">${tx}</span>`).join("")+(p.months&&inSeason(s.k)?'<span class="badge ok">当季</span>':"")+mkBadge;
+      html+=`<li class="stop" data-k="${s.k}" data-di="${di}" data-i="${i}" style="--cc:${c.color}"><span class="pin">${c.icon}</span><div class="card" data-k="${s.k}" draggable="true" title="拖动可调整顺序">
+        <span class="tools"><button class="tb mv" data-k="${s.k}" data-mv="-1" aria-label="上移">↑</button><button class="tb mv" data-k="${s.k}" data-mv="1" aria-label="下移">↓</button><button class="tb del" data-k="${s.k}" title="移除">✕</button></span>
+        <div class="time"><span>${hhmm(s.arrive)}–${hhmm(s.leave)}</span>·<span class="cat">${c.name}</span><span class="dt">· 停留 ${s.leave-s.arrive} 分钟</span></div>
+        <h4>${n}. ${p.name}</h4><p>${p.desc}</p>${bad?`<div class="badges">${bad}${p.status==="suspected"?`<a href="#" class="claim-l" data-k="${s.k}" title="商家认领此产地">认领 →</a>`:""}</div>`:""}</div></li>`;
+      if(i===d.lunchAt)html+=`<li class="lunch">🍚 午餐：${p.name}附近</li>`});
+    if(!d.stops.length)html+=`<li class="drop-empty">把站点拖到这里，或点下方「添加途经点」</li>`;
+    html+=`<li class="add-row"><button class="addbtn" data-di="${di}">＋ 添加途经点</button>${d.stops.length>1?`<button class="optbtn" data-di="${di}">⇅ 顺路优化</button>`:""}</li><li class="picker" id="pk${di}"></li>`;
+    html+=`<li class="drive"><span></span><span>🚗 ${d.end.leg.min} 分钟 · ${d.end.leg.km} km</span></li>`;
+    if(d.end.k==="start")html+=startRow("返回"+P.start.name,hhmm((d.stops.at(-1)?.leave||0)+d.end.leg.min));
+    else{const h=P[d.end.k];html+=`<li class="stop" data-k="${d.end.k}" style="--cc:var(--c-stay)"><span class="pin">🛏️</span><div class="card" data-k="${d.end.k}">
+      <span class="tools"><button class="tb lodge" data-di="${di}" title="更换住处">更换</button></span><div class="time"><span>${hhmm(d.endT)} 入住</span>·<span class="cat">特色民宿</span></div><h4>${h.name}</h4><p>${h.desc}</p></div></li>`}
+    html+="</ol></section>"});
+  $("#itinBody").innerHTML=html;$("#itinBody").scrollTop=keepScroll?sc:0;bindFix($("#itinBody"));
+  const body=$("#itinBody");
+  body.querySelectorAll(".card").forEach(c=>{const k=c.dataset.k;
+    c.onmouseenter=()=>hlMarker(k,true);c.onmouseleave=()=>hlMarker(k,false);
+    // 点击卡片：地图定位到该站；触屏上同时展开 / 收起详情
+    c.onclick=e=>{if(e.target.closest(".tools"))return;if(TOUCH.matches)c.classList.toggle("open");map.flyTo([P[k].lat,P[k].lon],13,{duration:.6})};
+    c.ondragstart=e=>{e.dataTransfer.setData("text/plain",k);e.dataTransfer.effectAllowed="move";c.closest(".stop").classList.add("dragging")};
+    c.ondragend=()=>{body.querySelectorAll(".dragging,.drop-before,.drop-after").forEach(x=>x.classList.remove("dragging","drop-before","drop-after"))}});
+  body.querySelectorAll(".del").forEach(b=>b.onclick=()=>removeStop(b.dataset.k));
+  body.querySelectorAll(".mv").forEach(b=>b.onclick=()=>moveBy(b.dataset.k,+b.dataset.mv));
+  body.querySelectorAll(".claim-l").forEach(b=>b.onclick=e=>{e.preventDefault();e.stopPropagation();obStart(REGION.id,b.dataset.k)});
+  let si=0;body.querySelectorAll(".stop,.drive").forEach(e=>e.style.setProperty("--i",si++));
+  body.querySelectorAll(".lodge").forEach(b=>b.onclick=()=>openLodge(+b.dataset.di));
+  body.querySelectorAll(".addbtn").forEach(b=>b.onclick=()=>{$(`#pk${b.dataset.di}`).dataset.mode="";openPicker(+b.dataset.di)});
+  body.querySelectorAll(".optbtn").forEach(b=>b.onclick=()=>optimizeDay(+b.dataset.di));
+  // 拖放：落点按鼠标所在站点的上半 / 下半决定插在前或后，可跨天
+  body.querySelectorAll("ol.tl").forEach(ol=>{const di=+ol.dataset.di;
+    const target=e=>{const items=[...ol.querySelectorAll(".stop[data-i]")];
+      for(const it of items){const r=it.getBoundingClientRect();if(e.clientY<r.top+r.height/2)return{el:it,idx:+it.dataset.i,before:true}}
+      const lastIt=items.at(-1);return{el:lastIt,idx:items.length,before:false}};
+    ol.ondragover=e=>{e.preventDefault();body.querySelectorAll(".drop-before,.drop-after").forEach(x=>x.classList.remove("drop-before","drop-after"));
+      const t=target(e);if(t.el)t.el.classList.add(t.before?"drop-before":"drop-after")};
+    ol.ondrop=e=>{e.preventDefault();const k=e.dataTransfer.getData("text/plain");if(!k)return;moveStop(k,di,target(e).idx)}});
+  const rp=$("#resetPlan");if(rp)rp.onclick=e=>{e.preventDefault();runPlan()};
+}
+function marketLine(d){
+  const towns=[...new Set([...d.stops.map(s=>TOWN_OF[s.k]),d.end.k!=="start"?TOWN_OF[d.end.k]:null].filter(t=>t&&MARKETS[t]?.rule))];
+  const on=towns.filter(t=>isMarket(t,d.date)),off=towns.filter(t=>!isMarket(t,d.date));
+  let h=`<div class="mkt">🛒 <b>沿线赶集</b>：${on.length?on.map(t=>`<b>${t}</b>`).join("、")+" 今日赶集":"沿线乡镇今天都不是赶集日"}`;
+  if(off.length)h+=`；${off.map(t=>`${t}（下次 ${md(nextMarket(t,d.date))}）`).join("、")} 非赶集日`;
+  if(MARKETS["黄土"]&&state.cats.has("shop")&&isMarket("黄土",d.date)===false&&!d.stops.some(s=>s.k==="market"))
+    h+=`<br>💡 黄土今天不赶集，已跳过（下次 ${mdw(nextMarket("黄土",d.date))}）`;
+  return h+`<button class="fix" data-town="${towns[0]||""}" style="margin-left:6px">纠错</button></div>`;
+}
+function startRow(text,time){return `<li class="stop"><span class="pin" style="background:var(--ink)">🚉</span><div style="padding-top:5px"><b style="font-size:13px">${text}</b> <span style="color:var(--text-3);font-size:12px">${time}</span></div></li>`}
+
+/* ===== 图例 ===== */
+function renderLegend(){
+  const has=new Set(Object.values(P).map(p=>p.cat));
+  $("#legend").innerHTML=Object.entries(CATS).filter(([k])=>has.has(k)).map(([k,c])=>`<span><i style="background:${c.color}"></i>${c.name}</span>`).join("")+
+    `<label><input type="checkbox" id="isoCk"> ${P.start.name} 60 分钟车程圈</label>`;
+  $("#isoCk").checked=map.hasLayer(isoLayer);
+  $("#isoCk").onchange=e=>e.target.checked?isoLayer.addTo(map):map.removeLayer(isoLayer);
+}
+
+/* ===== 海报 ===== */
+$("#posterBtn").onclick=()=>{const t=titleOf();
+  const N=25;let s=`<svg width="92" height="92" viewBox="0 0 ${N} ${N}" shape-rendering="crispEdges">`;let seed=11;const r=()=>(seed=seed*16807%2147483647)/2147483647;
+  const f=(x,y)=>`<rect x="${x}" y="${y}" width="7" height="7"/><rect x="${x+1}" y="${y+1}" width="5" height="5" fill="#fff"/><rect x="${x+2}" y="${y+2}" width="3" height="3"/>`;
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){if((x<8&&y<8)||(x>N-9&&y<8)||(x<8&&y>N-9))continue;if(r()>.52)s+=`<rect x="${x}" y="${y}" width="1" height="1"/>`}
+  s+=f(0,0)+f(N-7,0)+f(0,N-7)+"</svg>";
+  const items=state.plan.flatMap((d,i)=>d.stops.map(x=>`<li>D${i+1} · ${P[x.k].name}</li>`)).join("");
+  $("#poster").innerHTML=`<div class="top"><div class="k">鲜途 · ${REGION.title.replace(" · ","")}</div><h3 class="serif">${t.title}</h3><div class="sub">${t.kicker}</div></div><ol>${items}</ol>
+    <div class="bottom">${s}<div><b>高德扫码导航</b><small>二维码为示意</small></div></div>`;
+  $("#posterModal").classList.add("open")};
+map.on("popupopen",e=>{const el=e.popup.getElement();bindFix(el);
+  el.querySelectorAll(".pa-add").forEach(b=>b.onclick=()=>{map.closePopup();addStop(+b.dataset.di,b.dataset.k)});
+  el.querySelectorAll(".pa-del").forEach(b=>b.onclick=()=>{map.closePopup();removeStop(b.dataset.k)});
+  el.querySelectorAll(".claim-l").forEach(b=>b.onclick=e=>{e.preventDefault();map.closePopup();obStart(REGION.id,b.dataset.k)})});
+$("#fixModal").onclick=e=>{if(e.target.id==="fixModal")e.target.classList.remove("open")};
+$("#posterModal").onclick=e=>{if(e.target.id==="posterModal")e.target.classList.remove("open")};
+
+/* ===== 产地看板 ===== */
+const pct=s=>parseFloat(s);
+const parseTop=a=>a.map(x=>{const i=x.lastIndexOf(":");return{name:x.slice(0,i).replace(/\(B0[0-9A-Z]+\)|\(\d{6}\)/g,""),v:pct(x.slice(i+1))}}).filter(d=>!/^B0[0-9A-Z]+$/.test(d.name));
+const nonLocal=p=>100-pct(p.county[0].split(":")[1]);
+const cityPct=(p,n)=>{const f=p.city.find(x=>x.startsWith(n));return f?pct(f.split(":")[1]):0};
+const ageBands=p=>Object.entries(p.age).map(([k,v])=>({name:k.replace("占比","").replace("岁",""),v:+v*100}));
+const kpi=(l,v,d="")=>`<div class="kpi"><div class="label">${l}</div><div class="val">${v}</div><div class="delta">${d}</div></div>`;
+function hbars(items,hi=0){const m=Math.max(...items.map(d=>d.v));return items.map((d,i)=>`<div class="hbar" data-tip="${d.name}：${d.v.toFixed(1)}%"><span class="name">${d.name}</span><span class="track"><span class="fill${i<hi?" hi":""}" style="width:${(d.v/m*100).toFixed(1)}%"></span></span><span class="v">${d.v.toFixed(1)}%</span></div>`).join("")}
+function vbars(items){const m=Math.max(...items.map(d=>d.v));return `<div class="vbars">${items.map(d=>`<div class="col" data-tip="${d.name} 岁：${d.v.toFixed(1)}%"><span class="top">${d.v>=10?d.v.toFixed(0)+"%":""}</span><div class="b" style="height:${(d.v/m*85).toFixed(1)}%"></div></div>`).join("")}</div><div class="vlabels">${items.map(d=>`<span>${d.name}</span>`).join("")}</div>`}
+/* 导出：当前看板的全部图表数据，一份 CSV（带 BOM，Excel 直接打开不乱码） */
+let EXPORT=[];
+function exportCsv(){
+  const rows=[["维度","项目","占比(%)"],...EXPORT.flatMap(([dim,items])=>items.map(d=>[dim,d.name,d.v.toFixed(2)]))];
+  const csv="﻿"+rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\r\n");
+  const a=document.createElement("a");a.href=URL.createObjectURL(new Blob([csv],{type:"text/csv;charset=utf-8"}));
+  a.download=`鲜途-客群洞察-${state.site==="kiwi"?"安猕产地群":"安橙基地"}.csv`;a.click();URL.revokeObjectURL(a.href)}
+document.querySelectorAll("#siteSeg button").forEach(b=>b.onclick=()=>{state.site=b.dataset.site;document.querySelectorAll("#siteSeg button").forEach(x=>x.setAttribute("aria-pressed",x===b));renderProducer()});
+$("#expBtn").onclick=exportCsv;
+function renderProducer(){
+  const body=$("#prodBody");
+  if(state.site==="kiwi"){const p=DATA.prof.kiwi;
+    const age=ageBands(p),young=age.filter(a=>/^(25-29|30-34)/.test(a.name)).reduce((s,a)=>s+a.v,0);
+    const cities=parseTop(p.city).slice(0,6),shop=parseTop(p.shop).slice(0,5),food=Object.entries(p.food).map(([k,v])=>({name:k.replace("占比",""),v:+v*100})).sort((a,b)=>parseInt(a.name)-parseInt(b.name));
+    EXPORT=[["年龄",age],["客源城市",parseTop(p.city)],["购物点",parseTop(p.shop)],["人均餐饮消费",food]];
+    body.innerHTML=`<div class="kpis">${kpi("采摘季到访（去重）",(+p.total).toLocaleString(),"4 个产地合并")}${kpi("外地客占比",nonLocal(p).toFixed(1)+"%","常驻地不在安州区")}${kpi("成都 + 德阳",(cityPct(p,"成都")+cityPct(p,"德阳")).toFixed(1)+"%","首要导流城市")}${kpi("25–34 岁",young.toFixed(1)+"%","年轻家庭 / 情侣")}${kpi("有车占比",(+p.car*100).toFixed(1)+"%","自驾为主")}</div>
+    <div class="grid2"><div class="cc"><h3>年龄分布</h3><div class="cap">25–29 岁是绝对主力</div>${vbars(age)}</div>
+    <div class="cc"><h3>客源城市</h3><div class="cap">除绵阳本地外，成都、德阳是最大外地客源</div>${hbars(cities)}</div>
+    <div class="cc"><h3>到访者最常去的购物点</h3><div class="cap">乐兴综合市场排第一 → 设「安猕」认证直销摊位</div>${hbars(shop,1)}</div>
+    <div class="cc"><h3>餐饮消费水平（人均）</h3><div class="cap">超七成在 50 元以下 → 农家乐以平价套餐为主</div>${hbars(food,1)}</div></div>
+    <div class="insights"><div class="insight"><h4>🎯 投放城市：成都、德阳</h4><p>两地合计 ${(cityPct(p,"成都")+cityPct(p,"德阳")).toFixed(1)}%，采摘季前定向投放</p></div>
+    <div class="insight"><h4>🧭 串进「鲜途」路线</h4><p>摘果 + 寻龙山 + 巴拿恰，打包一日游</p></div>
+    <div class="insight"><h4>🎁 小份量伴手礼</h4><p>3～5 斤平价装 + 快递到家</p></div></div>
+    `;
+  }else{const s=DATA.prof.anSeason,o=DATA.prof.anOff;const dS=s.total/26,dO=o.total/30;
+    const cities=parseTop(s.city).slice(0,6),age=ageBands(s);
+    EXPORT=[["采摘季·年龄",age],["采摘季·客源城市",parseTop(s.city)],["淡季·年龄",ageBands(o)],["淡季·客源城市",parseTop(o.city)]];
+    body.innerHTML=`<div class="kpis">${kpi("采摘季日均到访",Math.round(dS).toLocaleString(),`淡季 ${Math.round(dO).toLocaleString()} · +${((dS/dO-1)*100).toFixed(1)}%`)}${kpi("外地客占比",nonLocal(s).toFixed(1)+"%",`淡季 ${nonLocal(o).toFixed(1)}% · +${(nonLocal(s)-nonLocal(o)).toFixed(1)} pt`)}${kpi("成都客源",cityPct(s,"成都")+"%",`淡季 ${cityPct(o,"成都")}%`)}${kpi("25–29 岁",(+s.age["25-29岁占比"]*100).toFixed(1)+"%",`淡季 ${(+o.age["25-29岁占比"]*100).toFixed(1)}%`)}${kpi("有车占比",(+s.car*100).toFixed(1)+"%",`淡季 ${(+o.car*100).toFixed(1)}%`)}</div>
+    <div class="diag"><h3>⚠️ 采摘季没有带来明显的外地客增量</h3><p>单一采摘留不住城市游客，需要和羌王城、温泉、寻龙山组合成两日游。本页作为下一季的效果基线。</p>
+    <div class="compare"><div class="cmp"><div class="label">日均到访设备</div><div class="row"><span>淡季</span><b>${Math.round(dO).toLocaleString()}</b></div><div class="row"><span>采摘季</span><b>${Math.round(dS).toLocaleString()}</b></div></div>
+    <div class="cmp"><div class="label">外地客占比</div><div class="row"><span>淡季</span><b>${nonLocal(o).toFixed(1)}%</b></div><div class="row"><span>采摘季</span><b>${nonLocal(s).toFixed(1)}%</b></div></div>
+    <div class="cmp"><div class="label">成都客源占比</div><div class="row"><span>淡季</span><b>${cityPct(o,"成都")}%</b></div><div class="row"><span>采摘季</span><b>${cityPct(s,"成都")}%</b></div></div></div></div>
+    <div class="grid2"><div class="cc"><h3>采摘季 · 年龄分布</h3><div class="cap">19–29 岁占一半以上</div>${vbars(age)}</div>
+    <div class="cc"><h3>采摘季 · 客源城市</h3><div class="cap">本地客为主，成都、德阳是可争取的增量</div>${hbars(cities)}</div></div>
+    `;
+  }
+  body.querySelectorAll("[data-tip]").forEach(n=>{n.onmousemove=e=>showTip(e,n.dataset.tip);n.onmouseleave=hideTip});
+}
+
+/* ===== 标签页 ===== */
+const BIZ_TABS=["producer","onboard","match"];let lastBiz="producer";
+function openTab(tab){
+  const biz=BIZ_TABS.includes(tab);if(biz)lastBiz=tab;
+  document.body.classList.toggle("biz",biz);
+  document.querySelectorAll("#roleTabs button").forEach(x=>x.setAttribute("aria-selected",x.dataset.role===(biz?"biz":"visitor")));
+  document.querySelectorAll("#bizTabs button").forEach(x=>x.setAttribute("aria-selected",x.dataset.tab===tab));
+  BIZ_TABS.forEach(t=>$("#"+t).classList.toggle("active",t===tab));
+  if(tab==="producer")renderProducer();
+  if(tab==="onboard")obOpen();else if(biz)tourOnce(tab);
+  history.replaceState(null,"","#"+tab+(tab==="producer"?"/"+state.site:""));
+}
+document.querySelectorAll("#roleTabs button").forEach(b=>b.onclick=()=>openTab(b.dataset.role==="biz"?lastBiz:"visitor"));
+document.querySelectorAll("#bizTabs button").forEach(b=>b.onclick=()=>openTab(b.dataset.tab));
+
+/*__INCLUDE:ui.js__*/
+/*__INCLUDE:onboard.js__*/
+/*__INCLUDE:mobile.js__*/
+$("#helpBtn").onclick=()=>tour(document.body.classList.contains("biz")?lastBiz:"visitor");
+document.querySelectorAll("#demList .deal").forEach(b=>b.onclick=()=>{const who=b.closest(".dem").querySelector("b").textContent;
+  b.textContent="已发送 ✓";b.disabled=true;toast(`已向「${who}」发送对接意向（演示），对方确认后进入议价与履约`)});
+
+/* ===== 启动 ===== */
+renderHero();renderPlanner();drawPois();
+const [hTab,hArg]=location.hash.slice(1).split("/");
+if(hTab==="onboard"||hTab==="match"){runPlan();
+  const obK=location.hash.slice(1).split("/")[2];if(hTab==="onboard"&&REGIONS[hArg]?.P[obK]?.status)obStart(hArg,obK);else openTab(hTab)}
+else if(hTab==="producer"){if(hArg)state.site=hArg;document.querySelectorAll("#siteSeg button").forEach(x=>x.setAttribute("aria-pressed",x.dataset.site===state.site));openTab("producer")}
+else{if(hArg&&/^[123]$/.test(hArg))state.days=+hArg;if(hArg&&REGIONS[hArg]){setRegion(hArg)}else{renderPlanner();runPlan()}tourOnce("visitor")}
+</script>
+</body>
+</html>

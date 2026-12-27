@@ -1,0 +1,11 @@
+# 密钥、本地产物与无关目录不上传
+.env.dev
+.env.prod
+.env*.local
+node_modules/
+dist/
+prototype/mock.html
+marketing/
+dev_docs/
+data/videos/
+.git/

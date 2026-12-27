@@ -1,0 +1,87 @@
+/* ===== 移动端：上图下表固定分屏 + 条件平铺 + 常驻编辑按钮 ===== */
+.mcond{display:none}
+.tb.mv{display:none}
+
+/* 无悬停的触屏设备：编辑按钮常驻、加大到手指好点的尺寸 */
+@media (hover:none),(max-width:760px){
+  .tools{opacity:1;top:8px;right:8px;gap:6px}
+  .tb{width:34px;height:34px;padding:0;display:inline-grid;place-items:center;font-size:15px;border-radius:10px}
+  .tb.mv{display:inline-grid}
+  .tb.lodge{width:auto;padding:0 12px;font-size:13px}
+  .stop .card h4{padding-right:118px}
+  .stop .card .time{font-size:0;padding-right:118px}
+  .stop .card .time>span:first-child{font-size:13px}
+  .stop .card:has(.lodge) .time,.stop .card:has(.lodge) h4{padding-right:64px}
+  .compact .stop .card.open p{max-height:80px;opacity:1}
+  .compact .stop .card.open .dt{opacity:1;max-height:none}
+  .stop .card[draggable=true]{cursor:pointer}
+  .stop .card:hover{transform:none}
+}
+
+@media (max-width:760px){
+  body{font-size:15px}
+  /* 性能：去掉毛玻璃、瓦片滤镜和路线流动动画 */
+  .panel,.legend,.modal{backdrop-filter:none;-webkit-backdrop-filter:none}
+  .leaflet-tile-pane{filter:none}
+  .route-flow{display:none}
+
+  /* 上方固定地图 */
+  #map{bottom:auto;height:42dvh}
+  .topbar{top:max(8px,env(safe-area-inset-top));left:8px;right:8px;height:auto;padding:6px 6px 6px 8px;gap:6px;flex-wrap:wrap}
+  .topbar .help{margin-left:auto;width:34px;height:34px}
+  .tabs button{padding:7px 12px}
+  .topbar>.layer-sw{position:fixed;right:10px;flex-direction:column;background:var(--ink);box-shadow:var(--shadow);border-radius:12px;padding:3px;margin:0}
+  .topbar>#modeSw{top:calc(max(8px,env(safe-area-inset-top)) + 58px)}
+  .topbar>.layer-sw:not(#modeSw){top:calc(max(8px,env(safe-area-inset-top)) + 130px)}
+  .topbar>.layer-sw button{padding:7px 9px;font-size:12px}
+  .leaflet-control-zoom{display:none}
+
+  /* 下方：条件 + 行程，整块正常滚动 */
+  #planner{display:none}
+  #itin{top:calc(42dvh - 14px);left:0;right:0;bottom:0;width:auto;transform:none;display:block;overflow-y:auto;-webkit-overflow-scrolling:touch;
+    border:0;border-radius:18px 18px 0 0;background:#fbfaf6;box-shadow:0 -6px 24px rgba(15,42,36,.14)}
+  #itin .scroll{overflow:visible;padding:4px 14px 16px}
+  .itin-foot{position:sticky;bottom:0;z-index:3;padding:10px 14px max(12px,env(safe-area-inset-bottom));background:#fbfaf6}
+  .itin-foot button{padding:13px;font-size:15px}
+
+  /* 条件平铺 */
+  .mcond{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:16px 14px 10px;border-bottom:1px solid var(--line)}
+  .mcond>*{grid-column:1/-1;margin:0!important}
+  .mcond #daysSeg,.mcond #paceSeg{grid-column:auto}
+  .mcond .regions button{flex:1;justify-content:center;padding:9px;border-color:var(--line);background:#fff;color:var(--text);font-size:14px}
+  .mcond .regions button small{background:var(--paper);color:var(--text-3)}
+  .mcond .regions button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#fff}
+  .mcond .regions button[aria-pressed=true] small{background:var(--gold);color:#fff}
+  .mcond .dates button{padding:7px 0;font-size:12.5px}
+  .mcond .seg{padding:3px}
+  .mcond .seg button{padding:9px 0;font-size:14px}
+  .mcond .chips{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:0 -14px!important;padding:0 14px}
+  .mcond .chips::-webkit-scrollbar{display:none}
+  .mcond .chip{flex:none;padding:7px 12px 7px 8px;gap:6px;border-radius:99px}
+  .mcond .chip .dot{width:26px;height:26px;border-radius:50%;font-size:14px}
+  .mcond .chip small,.mcond .chip .ck{display:none}
+  .mcond .chip b{font-size:13.5px}
+  .mcond .chip.na{display:none}
+  .mcond .mcal{margin:0}
+
+  /* 行程抬头与卡片：字号加大 */
+  .itin-head{padding:12px 14px 8px;background:none;border:0}
+  .itin-head h2{font-size:19px}
+  .itin-head .tags-row{display:none}
+  .stats b{font-size:16px}.stats span{font-size:12px}
+  .stop h4{font-size:16px}
+  .stop .time,.drive,.mkt,.lunch{font-size:13px}
+  .badge{font-size:12px}
+  .add-row button{padding:9px 14px;font-size:14px}
+  .picker button{padding:10px 6px}
+
+  /* 触屏输入框不小于 16px，防止 iOS 聚焦时整页放大 */
+  input,select,textarea{font-size:16px!important}
+
+  /* 商家页：手机里不再套一层手机外框 */
+  .phone{background:none;padding:0;box-shadow:none;border-radius:0}
+  .phone .scr{border-radius:16px;border:1px solid var(--line)}
+  .phone .body{min-height:0}
+  #producer,#onboard,#match{padding-bottom:max(24px,env(safe-area-inset-bottom))}
+  .toast{bottom:calc(max(12px,env(safe-area-inset-bottom)) + 70px)}
+}
